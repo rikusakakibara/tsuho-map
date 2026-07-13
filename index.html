@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>通報案件マップ</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="通報案件マップ">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f2933">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231f2933'/%3E%3Cpath d='M50 20c-13 0-24 11-24 24 0 18 24 36 24 36s24-18 24-36c0-13-11-24-24-24z' fill='%233673b8'/%3E%3Ccircle cx='50' cy='44' r='9' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231f2933'/%3E%3Cpath d='M50 20c-13 0-24 11-24 24 0 18 24 36 24 36s24-18 24-36c0-13-11-24-24-24z' fill='%233673b8'/%3E%3Ccircle cx='50' cy='44' r='9' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --red:#d64545; --gray:#9aa3ab; --yellow:#d8a413; --green:#2f9e63; --blue:#3673b8;
+  --bg:#f4f5f7; --card:#ffffff; --text:#1f2933; --sub:#6b7684; --border:#dde1e6;
+  --header-h:56px; --tab-h:64px;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;overscroll-behavior:none;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;
+  background:var(--bg); color:var(--text); height:100dvh; display:flex; flex-direction:column;
+}
+button{font-family:inherit;}
+input,select,textarea{font-family:inherit; font-size:16px;}
+.hidden{display:none !important;}
+
+/* ---------- ロック画面 ---------- */
+#lockScreen{
+  position:fixed; inset:0; background:linear-gradient(160deg,#1f2933,#334155);
+  display:flex; align-items:center; justify-content:center; z-index:1000; padding:24px;
+  padding-top:calc(24px + var(--safe-t));
+}
+.lockBox{background:var(--card); border-radius:16px; padding:28px 22px; width:100%; max-width:360px; box-shadow:0 10px 30px rgba(0,0,0,.3);}
+.lockBox h1{font-size:20px; margin:0 0 4px; text-align:center;}
+.lockBox p.desc{font-size:13px; color:var(--sub); text-align:center; margin:0 0 20px;}
+.lockBox label{display:block; font-size:13px; color:var(--sub); margin:14px 0 6px;}
+.lockBox input[type=password], .lockBox input[type=text]{
+  width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; font-size:16px;
+}
+.lockBox button.primary{
+  width:100%; margin-top:20px; padding:14px; border:none; border-radius:10px;
+  background:var(--blue); color:#fff; font-size:16px; font-weight:600;
+}
+.lockBox .err{color:var(--red); font-size:13px; margin-top:10px; min-height:16px;}
+.lockBox .hint{font-size:12px; color:var(--sub); margin-top:14px; line-height:1.6;}
+
+/* ---------- ヘッダー / タブ ---------- */
+#appHeader{
+  height:calc(var(--header-h) + var(--safe-t)); padding-top:var(--safe-t);
+  background:var(--card); border-bottom:1px solid var(--border);
+  display:flex; align-items:center; justify-content:space-between; padding-left:14px; padding-right:14px;
+  flex:0 0 auto; z-index:50;
+}
+#appHeader h1{font-size:16px; margin:0; font-weight:700;}
+#appHeader .headerBtn{background:none; border:none; font-size:20px; padding:6px 8px; color:var(--text);}
+
+#views{flex:1 1 auto; position:relative; overflow:hidden;}
+.view{position:absolute; inset:0; display:none; flex-direction:column; overflow:hidden;}
+.view.active{display:flex;}
+
+#tabBar{
+  flex:0 0 auto; height:calc(var(--tab-h) + var(--safe-b)); padding-bottom:var(--safe-b);
+  background:var(--card); border-top:1px solid var(--border);
+  display:flex; z-index:50;
+}
+.tabBtn{
+  flex:1; border:none; background:none; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:2px; color:var(--sub); font-size:11px; padding:6px 0;
+}
+.tabBtn .ic{font-size:20px;}
+.tabBtn.active{color:var(--blue);}
+
+/* ---------- 地図 ---------- */
+#mapView #mapEl{flex:1;}
+#mapToolbar{
+  position:absolute; top:10px; left:10px; right:10px; z-index:400; display:flex; gap:8px; pointer-events:none;
+}
+#mapToolbar > *{pointer-events:auto;}
+.pillBtn{
+  background:rgba(255,255,255,.96); border:1px solid var(--border); border-radius:20px;
+  padding:9px 14px; font-size:13px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,.12); color:var(--text);
+}
+.pillBtn.active{background:var(--blue); color:#fff; border-color:var(--blue);}
+#fab{
+  position:absolute; right:16px; bottom:calc(20px + var(--safe-b)); z-index:400; width:56px; height:56px;
+  border-radius:50%; background:var(--blue); color:#fff; border:none; font-size:28px;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);
+}
+.pin-badge{
+  width:26px;height:26px;border-radius:50% 50% 50% 0; transform:rotate(45deg);
+  display:flex; align-items:center; justify-content:center; box-shadow:0 1px 4px rgba(0,0,0,.4); border:2px solid #fff;
+}
+.pin-badge span{transform:rotate(-45deg); font-size:10px; font-weight:800; color:#fff;}
+
+/* ---------- フィルタパネル ---------- */
+#filterPanel{
+  position:absolute; inset:0; background:rgba(0,0,0,.35); z-index:600; display:none;
+}
+#filterPanel.show{display:block;}
+#filterSheet{
+  position:absolute; left:0; right:0; bottom:0; background:var(--card); border-radius:16px 16px 0 0;
+  padding:16px 18px calc(20px + var(--safe-b)); max-height:80%; overflow:auto;
+}
+#filterSheet h2{font-size:16px; margin:4px 0 14px;}
+.filterGroup{margin-bottom:16px;}
+.filterGroup label.title{font-size:12px; color:var(--sub); display:block; margin-bottom:6px;}
+.chipRow{display:flex; flex-wrap:wrap; gap:8px;}
+.chip{
+  border:1px solid var(--border); border-radius:16px; padding:7px 12px; font-size:13px; background:#fff;
+}
+.chip.active{background:var(--blue); color:#fff; border-color:var(--blue);}
+.filterActions{display:flex; gap:10px; margin-top:6px;}
+.filterActions button{flex:1; padding:12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:14px;}
+.filterActions button.primary{background:var(--blue); color:#fff; border:none; font-weight:600;}
+
+/* ---------- 一覧 ---------- */
+#listView{overflow:auto;}
+#listToolbar{padding:10px 14px; display:flex; gap:8px; overflow-x:auto; background:var(--card); border-bottom:1px solid var(--border);}
+#caseList{padding:10px 12px 24px; display:flex; flex-direction:column; gap:10px;}
+.caseCard{
+  background:var(--card); border-radius:12px; padding:12px 14px; border-left:6px solid var(--blue);
+  box-shadow:0 1px 3px rgba(0,0,0,.06);
+}
+.caseCard .row1{display:flex; justify-content:space-between; align-items:baseline; gap:8px;}
+.caseCard .no{font-size:12px; color:var(--sub);}
+.caseCard .district{font-size:12px; font-weight:700; color:var(--sub); background:var(--bg); padding:2px 8px; border-radius:10px;}
+.caseCard .place{font-size:15px; font-weight:700; margin:4px 0 2px;}
+.caseCard .content{font-size:13px; color:var(--text); margin-bottom:6px; white-space:pre-wrap;}
+.caseCard .tags{display:flex; flex-wrap:wrap; gap:6px; font-size:11px;}
+.tag{padding:2px 8px; border-radius:10px; background:var(--bg); color:var(--sub);}
+.tag.urgent{background:var(--red); color:#fff;}
+#emptyState{padding:60px 24px; text-align:center; color:var(--sub); font-size:14px; line-height:1.8;}
+
+/* ---------- 集計 ---------- */
+#summaryView{overflow:auto; padding:16px 16px calc(24px + var(--safe-b));}
+.summaryCard{background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.summaryCard h2{font-size:14px; margin:0 0 10px; color:var(--sub);}
+.bigNumRow{display:flex; gap:10px; flex-wrap:wrap;}
+.bigNum{flex:1; min-width:90px; text-align:center; background:var(--bg); border-radius:10px; padding:14px 6px;}
+.bigNum .n{font-size:24px; font-weight:800;}
+.bigNum .l{font-size:11px; color:var(--sub); margin-top:2px;}
+.barRow{display:flex; align-items:center; gap:8px; font-size:13px; margin:8px 0;}
+.barRow .label{width:100px; flex:0 0 auto; color:var(--sub);}
+.barRow .track{flex:1; height:8px; background:var(--bg); border-radius:4px; overflow:hidden;}
+.barRow .fill{height:100%; background:var(--blue); border-radius:4px;}
+.barRow .count{width:32px; text-align:right; font-weight:700;}
+
+/* ---------- 設定 ---------- */
+#settingsView{overflow:auto; padding:16px 16px calc(24px + var(--safe-b));}
+.settingsGroup{background:var(--card); border-radius:14px; margin-bottom:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.settingsGroup h2{font-size:12px; color:var(--sub); margin:0; padding:12px 16px 6px;}
+.settingsRow{
+  display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-top:1px solid var(--border);
+  font-size:15px;
+}
+.settingsRow button{border:none; background:none; color:var(--blue); font-size:15px; font-weight:600; padding:4px;}
+.settingsRow button.danger{color:var(--red);}
+.settingsRow input[type=text]{border:1px solid var(--border); border-radius:8px; padding:8px; width:140px; text-align:right;}
+#appVersion{font-size:11px; color:var(--sub); text-align:center; margin-top:8px;}
+
+/* ---------- モーダル共通 ---------- */
+.modalOverlay{position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:800; display:none;}
+.modalOverlay.show{display:block;}
+.modalSheet{
+  position:absolute; inset:0; background:var(--bg); display:flex; flex-direction:column;
+}
+.modalHeader{
+  flex:0 0 auto; background:var(--card); border-bottom:1px solid var(--border);
+  padding:calc(12px + var(--safe-t)) 14px 12px; display:flex; align-items:center; justify-content:space-between;
+}
+.modalHeader h2{font-size:16px; margin:0;}
+.modalHeader button{border:none; background:none; font-size:15px; color:var(--blue); font-weight:600; padding:6px 4px;}
+.modalBody{flex:1; overflow:auto; padding:16px 16px calc(30px + var(--safe-b));}
+.modalFooter{flex:0 0 auto; padding:12px 16px calc(14px + var(--safe-b)); background:var(--card); border-top:1px solid var(--border); display:flex; gap:10px;}
+.modalFooter button{flex:1; padding:13px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:15px;}
+.modalFooter button.primary{background:var(--blue); color:#fff; border:none; font-weight:700;}
+.modalFooter button.danger{color:var(--red); border-color:var(--red);}
+
+/* 詳細表示 */
+.detailField{margin-bottom:14px;}
+.detailField .k{font-size:11px; color:var(--sub); margin-bottom:3px;}
+.detailField .v{font-size:15px; white-space:pre-wrap; word-break:break-word;}
+.detailBadges{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;}
+.photoGrid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px;}
+.photoGrid img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:#ddd;}
+.gmapBtn{
+  display:block; text-align:center; padding:13px; border-radius:10px; background:var(--green); color:#fff;
+  text-decoration:none; font-weight:700; margin:10px 0 4px;
+}
+
+/* 編集フォーム */
+.formGroup{margin-bottom:16px;}
+.formGroup label{display:block; font-size:12px; color:var(--sub); margin-bottom:6px;}
+.formGroup input[type=text], .formGroup input[type=date], .formGroup input[type=number],
+.formGroup select, .formGroup textarea{
+  width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; background:#fff;
+}
+.formGroup textarea{min-height:70px; resize:vertical;}
+.checkRow{display:flex; align-items:center; gap:10px; padding:6px 0;}
+.checkRow input{width:20px; height:20px;}
+.coordRow{display:flex; gap:8px;}
+.coordRow input{flex:1;}
+.btnRow{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+.btnRow button{flex:1; min-width:110px; padding:11px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px;}
+.photoThumb{position:relative; display:inline-block; margin:0 8px 8px 0;}
+.photoThumb img{width:80px; height:80px; object-fit:cover; border-radius:8px;}
+.photoThumb .rm{
+  position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; background:var(--red);
+  color:#fff; border:none; font-size:13px; line-height:1;
+}
+.warnBox{background:#fff4e5; border:1px solid #f0c36d; border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:14px; color:#7a5200;}
+
+/* 取込マージダイアログ */
+.mergeSummary{background:var(--card); border-radius:12px; padding:14px 16px; margin-bottom:12px;}
+.mergeSummary .num{font-size:20px; font-weight:800;}
+.mergeChoice{display:flex; gap:8px; margin-top:8px;}
+.mergeChoice button{flex:1; padding:9px; border-radius:8px; border:1px solid var(--border); background:#fff; font-size:13px;}
+.mergeChoice button.sel{background:var(--blue); color:#fff; border-color:var(--blue);}
+
+/* トースト */
+#toast{
+  position:fixed; left:50%; bottom:calc(90px + var(--safe-b)); transform:translateX(-50%);
+  background:rgba(31,41,51,.94); color:#fff; padding:11px 18px; border-radius:24px; font-size:13px;
+  z-index:1500; display:none; max-width:86%; text-align:center;
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== ロック / 初期設定画面 ===================== -->
+<div id="lockScreen">
+  <div class="lockBox">
+    <h1>🗺️ 通報案件マップ</h1>
+    <p class="desc" id="lockDesc">パスワードを入力してください</p>
+
+    <div id="unlockForm">
+      <label>パスワード</label>
+      <input type="password" id="unlockPassword" autocomplete="current-password">
+      <button class="primary" id="unlockBtn">開く</button>
+      <div class="err" id="unlockErr"></div>
+    </div>
+
+    <div id="setupForm" class="hidden">
+      <label>あなたの名前（担当者名）</label>
+      <input type="text" id="setupName" placeholder="例：山田">
+      <label>新しいパスワード（8文字以上）</label>
+      <input type="password" id="setupPassword1" autocomplete="new-password">
+      <label>パスワード（確認）</label>
+      <input type="password" id="setupPassword2" autocomplete="new-password">
+      <button class="primary" id="setupBtn">この内容で開始する</button>
+      <div class="err" id="setupErr"></div>
+      <div class="hint">
+        このパスワードは端末内のデータ暗号化に使います。忘れるとデータの復元ができません。相棒と共有する場合は同じパスワードにしてください。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== アプリ本体 ===================== -->
+<div id="app" class="hidden" style="display:flex; flex-direction:column; height:100%;">
+  <div id="appHeader">
+    <h1 id="headerTitle">🗺️ 地図</h1>
+    <button class="headerBtn" id="lockNowBtn" title="ロックする">🔒</button>
+  </div>
+
+  <div id="views">
+    <!-- 地図タブ -->
+    <section id="mapView" class="view active">
+      <div id="mapEl"></div>
+      <div id="mapToolbar">
+        <button class="pillBtn" id="filterOpenBtn">🔎 絞り込み</button>
+        <button class="pillBtn hidden" id="filterClearBtn">条件を解除</button>
+      </div>
+      <button id="fab">＋</button>
+    </section>
+
+    <!-- 一覧タブ -->
+    <section id="listView" class="view">
+      <div id="listToolbar">
+        <button class="pillBtn" id="listFilterOpenBtn">🔎 絞り込み</button>
+        <button class="pillBtn hidden" id="listFilterClearBtn">条件を解除</button>
+      </div>
+      <div id="caseList"></div>
+    </section>
+
+    <!-- 集計タブ -->
+    <section id="summaryView" class="view"></section>
+
+    <!-- 設定タブ -->
+    <section id="settingsView" class="view"></section>
+  </div>
+
+  <div id="tabBar">
+    <button class="tabBtn active" data-view="mapView"><span class="ic">🗺️</span>地図</button>
+    <button class="tabBtn" data-view="listView"><span class="ic">📋</span>一覧</button>
+    <button class="tabBtn" data-view="summaryView"><span class="ic">📊</span>集計</button>
+    <button class="tabBtn" data-view="settingsView"><span class="ic">⚙️</span>設定</button>
+  </div>
+</div>
+
+<!-- ===================== フィルタパネル ===================== -->
+<div id="filterPanel">
+  <div id="filterSheet">
+    <h2>絞り込み</h2>
+    <div class="filterGroup">
+      <label class="title">緊急のみ</label>
+      <div class="chipRow"><button class="chip" data-f="urgentOnly" data-v="1">🚨 緊急のみ表示</button></div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">発注</label>
+      <div class="chipRow" id="filterOrder"></div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">状態</label>
+      <div class="chipRow" id="filterStatus"></div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">地区</label>
+      <div class="chipRow" id="filterDistrict"></div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">担当業者</label>
+      <div class="chipRow" id="filterContractor"></div>
+    </div>
+    <div class="filterActions">
+      <button id="filterResetBtn">すべて解除</button>
+      <button class="primary" id="filterApplyBtn">この条件で表示</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 案件詳細モーダル ===================== -->
+<div class="modalOverlay" id="detailModal">
+  <div class="modalSheet">
+    <div class="modalHeader">
+      <button id="detailCloseBtn">閉じる</button>
+      <h2>案件詳細</h2>
+      <button id="detailEditBtn">編集</button>
+    </div>
+    <div class="modalBody" id="detailBody"></div>
+    <div class="modalFooter">
+      <button class="danger" id="detailDeleteBtn">削除</button>
+      <button class="primary" id="detailEditBtn2">編集する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== 案件編集モーダル ===================== -->
+<div class="modalOverlay" id="editModal">
+  <div class="modalSheet">
+    <div class="modalHeader">
+      <button id="editCancelBtn">キャンセル</button>
+      <h2 id="editModalTitle">案件を編集</h2>
+      <span style="width:40px;"></span>
+    </div>
+    <div class="modalBody" id="editBody"></div>
+    <div class="modalFooter">
+      <button class="primary" id="editSaveBtn">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Excel取込マージ確認モーダル ===================== -->
+<div class="modalOverlay" id="mergeModal">
+  <div class="modalSheet">
+    <div class="modalHeader">
+      <button id="mergeCancelBtn">キャンセル</button>
+      <h2>Excel取込の確認</h2>
+      <span style="width:40px;"></span>
+    </div>
+    <div class="modalBody" id="mergeBody"></div>
+    <div class="modalFooter">
+      <button class="primary" id="mergeApplyBtn">この内容で取り込む</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden">
+<input type="file" id="encFileInput" accept=".enc" class="hidden">
+
+<!-- ===================== 汎用ダイアログ（確認／入力） ===================== -->
+<div class="modalOverlay" id="genericModal" style="z-index:2000;">
+  <div style="position:absolute; left:16px; right:16px; top:50%; transform:translateY(-50%); background:var(--card); border-radius:14px; padding:20px;">
+    <p id="genericModalMsg" style="font-size:15px; line-height:1.6; white-space:pre-wrap; margin:0 0 16px;"></p>
+    <input type="text" id="genericModalInput" class="hidden" style="width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; margin-bottom:14px;">
+    <div style="display:flex; gap:10px;">
+      <button id="genericModalCancel" style="flex:1; padding:12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:14px;">キャンセル</button>
+      <button id="genericModalOk" style="flex:1; padding:12px; border-radius:10px; border:none; background:var(--blue); color:#fff; font-weight:700; font-size:14px;">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+'use strict';
+/* ============================================================
+   通報案件マップ - アプリ本体ロジック
+   （美浜町役場 建設課 通報案件管理アプリ）
+   ============================================================ */
+
+/* ---------------- 定数 ---------------- */
+const DISTRICTS = ['上野間','美浜緑苑','奥田','野間','小野浦','布土','時志','北方','河和','古布','豊丘','矢梨'];
+const CONTRACTORS = ['寿建設','広沢建設','旭屋','服部建設','久保建設','伊藤組建設'];
+const ORDER_OPTIONS = ['済み','未発注','自営','やらない'];
+const STATUS_OPTIONS = ['覚え','工事完了','完了届渡し済','請求書作成済','完了'];
+const CONTACT_OPTIONS = ['連絡予定','連絡済み'];
+const COMPLETE_STATUSES = ['完了','工事完了','完了届渡し済','請求書作成済'];
+const STATUS_BADGE = {'工事完了':'工','完了届渡し済':'届','請求書作成済':'請','完了':'完'};
+
+const MIHAMA_CENTER = [34.77882, 136.90817];
+const MIHAMA_BOUNDS = { latMin: 34.6, latMax: 34.9, lngMin: 136.8, lngMax: 137.0 };
+
+const COLUMN_HEADERS = ['番号','通報処理簿番号','受付日','地区','場所','通報内容','現地確認日','備考','発注','担当業者','緊急案件','区の要望','雨の日','状態','調査','公図チェック','連絡'];
+const FIELD_KEYS = ['no','ticketNo','receivedDate','district','place','content','inspectionDate','memo','order','contractor','urgent','wardRequest','rainyDay','status','survey','mapCheck','contact'];
+
+const DB_NAME = 'tsuho-map-vault';
+const DB_STORE = 'vault';
+const PBKDF2_ITER = 150000;
+const ENC_MAGIC = 'TMV1';
+
+/* ---------------- ユーティリティ ---------------- */
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+function nowIso() { return new Date().toISOString(); }
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+function trimAll(s) { return String(s ?? '').trim(); }
+function normalizeMaru(s) {
+  return trimAll(s).replace(/〇/g, '○'); // 〇(U+3007) -> ○(U+25CB)
+}
+// Excel シリアル値 -> "YYYY-MM-DD"（基準1899-12-30 / Unix epoch は serial 25569）
+function excelSerialToDateStr(serial) {
+  const ms = (Number(serial) - 25569) * 86400 * 1000;
+  const d = new Date(ms);
+  const y = d.getUTCFullYear(), m = String(d.getUTCMonth() + 1).padStart(2, '0'), day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function dateStrToExcelSerial(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return null;
+  return Math.round(d.getTime() / 86400000) + 25569;
+}
+function normalizeDateField(raw) {
+  if (raw === null || raw === undefined || raw === '') return '';
+  if (raw instanceof Date) {
+    const y = raw.getFullYear(), m = String(raw.getMonth() + 1).padStart(2, '0'), d = String(raw.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  const s = trimAll(raw);
+  if (/^\d{4,6}(\.\d+)?$/.test(s)) { // 5桁前後のシリアル値
+    const n = Number(s);
+    if (n > 1000 && n < 100000) return excelSerialToDateStr(n);
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return s; // それ以外はそのまま保持（自由記述を消さない）
+}
+function formatDateDisplay(s) {
+  if (!s) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}/${m[2]}/${m[3]}`;
+  return s;
+}
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+/* ---------------- 暗号化モジュール ---------------- */
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: PBKDF2_ITER, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+async function encryptJSON(obj, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const plaintext = new TextEncoder().encode(JSON.stringify(obj));
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+  return { salt, iv, cipher: new Uint8Array(cipherBuf) };
+}
+async function decryptJSON({ salt, iv, cipher }, password) {
+  const key = await deriveKey(password, salt);
+  const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+  return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+/* ---------------- IndexedDB モジュール ---------------- */
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore(DB_STORE, { keyPath: 'id' }); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function getVaultRecord() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get('main');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function putVaultRecord(record) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put({ id: 'main', ...record });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/* ---------------- アプリ状態 ---------------- */
+let vaultPassword = null; // メモリ内のみ保持（セッション中の再暗号化用）
+let appData = null;       // { version, lastSaved, savedBy, cases: [] }
+let leafletMap = null, markersLayer = null;
+let filterState = { urgentOnly:false, order:null, status:null, district:null, contractor:null };
+let currentDetailCaseId = null;
+let editingCase = null;   // 編集中の案件データ（保存前の作業用コピー）
+let editingPhotos = [];   // 編集中の写真配列
+let mapPickMode = false;  // 地図タップで座標指定モード
+
+/* ---------------- トースト ---------------- */
+let toastTimer = null;
+function showToast(msg, ms = 2600) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+}
+
+/* ---------------- 汎用ダイアログ ---------------- */
+function showConfirm(message, okText = 'OK', danger = false) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('genericModal');
+    document.getElementById('genericModalMsg').textContent = message;
+    const input = document.getElementById('genericModalInput');
+    input.classList.add('hidden');
+    const okBtn = document.getElementById('genericModalOk');
+    const cancelBtn = document.getElementById('genericModalCancel');
+    okBtn.textContent = okText;
+    okBtn.style.background = danger ? 'var(--red)' : 'var(--blue)';
+    modal.classList.add('show');
+    const cleanup = (result) => {
+      modal.classList.remove('show');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      resolve(result);
+    };
+    const onOk = () => cleanup(true);
+    const onCancel = () => cleanup(false);
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+  });
+}
+function showPrompt(message, { password = false, placeholder = '' } = {}) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('genericModal');
+    document.getElementById('genericModalMsg').textContent = message;
+    const input = document.getElementById('genericModalInput');
+    input.classList.remove('hidden');
+    input.type = password ? 'password' : 'text';
+    input.placeholder = placeholder;
+    input.value = '';
+    const okBtn = document.getElementById('genericModalOk');
+    const cancelBtn = document.getElementById('genericModalCancel');
+    okBtn.textContent = 'OK';
+    okBtn.style.background = 'var(--blue)';
+    modal.classList.add('show');
+    setTimeout(() => input.focus(), 50);
+    const cleanup = (result) => {
+      modal.classList.remove('show');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      resolve(result);
+    };
+    const onOk = () => cleanup(input.value);
+    const onCancel = () => cleanup(null);
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+  });
+}
+
+/* ---------------- 起動シーケンス ---------------- */
+window.addEventListener('DOMContentLoaded', boot);
+
+async function boot() {
+  wireLockScreen();
+  const record = await getVaultRecord();
+  if (!record) {
+    document.getElementById('lockDesc').textContent = '初めてのご利用ですね。パスワードを設定してください';
+    document.getElementById('unlockForm').classList.add('hidden');
+    document.getElementById('setupForm').classList.remove('hidden');
+  } else {
+    document.getElementById('unlockForm').classList.remove('hidden');
+    document.getElementById('setupForm').classList.add('hidden');
+  }
+}
+
+function wireLockScreen() {
+  document.getElementById('setupBtn').addEventListener('click', async () => {
+    const name = trimAll(document.getElementById('setupName').value);
+    const p1 = document.getElementById('setupPassword1').value;
+    const p2 = document.getElementById('setupPassword2').value;
+    const err = document.getElementById('setupErr');
+    err.textContent = '';
+    if (p1.length < 8) { err.textContent = 'パスワードは8文字以上にしてください'; return; }
+    if (p1 !== p2) { err.textContent = 'パスワードが一致しません'; return; }
+    appData = { version: 1, lastSaved: nowIso(), savedBy: name || '担当者', cases: [] };
+    vaultPassword = p1;
+    await persistData();
+    enterApp();
+  });
+
+  document.getElementById('unlockBtn').addEventListener('click', doUnlock);
+  document.getElementById('unlockPassword').addEventListener('keydown', e => { if (e.key === 'Enter') doUnlock(); });
+}
+
+async function doUnlock() {
+  const pw = document.getElementById('unlockPassword').value;
+  const err = document.getElementById('unlockErr');
+  err.textContent = '';
+  try {
+    const record = await getVaultRecord();
+    const decrypted = await decryptJSON(record, pw);
+    appData = decrypted;
+    vaultPassword = pw;
+    enterApp();
+  } catch (e) {
+    err.textContent = 'パスワードが違います。もう一度お試しください';
+  }
+}
+
+function enterApp() {
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('unlockPassword').value = '';
+  initMap();
+  wireTabs();
+  wireMapUi();
+  wireFilterPanel();
+  wireDetailModal();
+  wireEditModal();
+  wireMergeModal();
+  renderAll();
+}
+
+async function persistData() {
+  appData.lastSaved = nowIso();
+  const enc = await encryptJSON(appData, vaultPassword);
+  await putVaultRecord({ salt: enc.salt, iv: enc.iv, cipher: enc.cipher, updatedAt: appData.lastSaved });
+}
+
+function renderAll() {
+  renderMarkers();
+  renderList();
+  renderSummary();
+  renderSettings();
+}
+
+/* ---------------- タブ切り替え ---------------- */
+function wireTabs() {
+  document.querySelectorAll('.tabBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tabBtn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById(btn.dataset.view);
+      target.classList.add('active');
+      const titles = { mapView:'🗺️ 地図', listView:'📋 一覧', summaryView:'📊 集計', settingsView:'⚙️ 設定' };
+      document.getElementById('headerTitle').textContent = titles[btn.dataset.view];
+      if (btn.dataset.view === 'mapView' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 50);
+      if (btn.dataset.view === 'summaryView') renderSummary();
+      if (btn.dataset.view === 'listView') renderList();
+    });
+  });
+  document.getElementById('lockNowBtn').addEventListener('click', async () => {
+    const ok = await showConfirm('ロックしますか？もう一度パスワード入力が必要になります。');
+    if (!ok) return;
+    vaultPassword = null;
+    appData = null;
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('lockScreen').classList.remove('hidden');
+    document.getElementById('unlockErr').textContent = '';
+  });
+}
+
+/* ---------------- 地図 ---------------- */
+function pinColor(c) {
+  if (c.urgent === '緊急') return '#d64545';
+  if (COMPLETE_STATUSES.includes(c.status)) return '#9aa3ab';
+  if (c.status === '覚え') return '#d8a413';
+  if (c.order === '済み') return '#2f9e63';
+  return '#3673b8';
+}
+function pinIcon(c) {
+  const color = pinColor(c);
+  const badge = STATUS_BADGE[c.status] || '';
+  return L.divIcon({
+    className: '',
+    html: `<div class="pin-badge" style="background:${color};">${badge ? `<span>${badge}</span>` : ''}</div>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 22],
+    popupAnchor: [0, -22],
+  });
+}
+function initMap() {
+  if (leafletMap) return;
+  leafletMap = L.map('mapEl', { zoomControl: true }).setView(MIHAMA_CENTER, 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(leafletMap);
+  markersLayer = L.layerGroup().addTo(leafletMap);
+
+  leafletMap.on('click', (e) => {
+    if (mapPickMode) {
+      mapPickMode = false;
+      applyLatLng(e.latlng.lat, e.latlng.lng, '地図タップ');
+      resumeEditModalAfterMapPick();
+    }
+  });
+}
+function filteredCases() {
+  return appData.cases.filter(c => {
+    if (filterState.urgentOnly && c.urgent !== '緊急') return false;
+    if (filterState.order && c.order !== filterState.order) return false;
+    if (filterState.status && c.status !== filterState.status) return false;
+    if (filterState.district && c.district !== filterState.district) return false;
+    if (filterState.contractor && c.contractor !== filterState.contractor) return false;
+    return true;
+  });
+}
+function renderMarkers() {
+  if (!markersLayer) return;
+  markersLayer.clearLayers();
+  filteredCases().forEach(c => {
+    if (typeof c.lat !== 'number' || typeof c.lng !== 'number') return;
+    const marker = L.marker([c.lat, c.lng], { icon: pinIcon(c) });
+    marker.on('click', () => openDetailModal(c.id));
+    marker.addTo(markersLayer);
+  });
+  const clearBtn = document.getElementById('filterClearBtn');
+  const listClearBtn = document.getElementById('listFilterClearBtn');
+  const active = isFilterActive();
+  clearBtn.classList.toggle('hidden', !active);
+  listClearBtn.classList.toggle('hidden', !active);
+}
+function isFilterActive() {
+  return filterState.urgentOnly || filterState.order || filterState.status || filterState.district || filterState.contractor;
+}
+function wireMapUi() {
+  document.getElementById('fab').addEventListener('click', () => openEditModal(null));
+}
+
+/* ---------------- フィルタパネル ---------------- */
+function buildChipGroup(containerId, options, key) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = options.map(o => `<button class="chip" data-k="${key}" data-v="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('');
+}
+function wireFilterPanel() {
+  buildChipGroup('filterOrder', ORDER_OPTIONS, 'order');
+  buildChipGroup('filterStatus', STATUS_OPTIONS, 'status');
+  buildChipGroup('filterDistrict', DISTRICTS, 'district');
+  buildChipGroup('filterContractor', CONTRACTORS, 'contractor');
+
+  const panel = document.getElementById('filterPanel');
+  const openPanel = () => { syncFilterChips(); panel.classList.add('show'); };
+  document.getElementById('filterOpenBtn').addEventListener('click', openPanel);
+  document.getElementById('listFilterOpenBtn').addEventListener('click', openPanel);
+  document.getElementById('filterClearBtn').addEventListener('click', () => { resetFilters(); });
+  document.getElementById('listFilterClearBtn').addEventListener('click', () => { resetFilters(); });
+  panel.addEventListener('click', (e) => { if (e.target === panel) panel.classList.remove('show'); });
+
+  panel.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const k = chip.dataset.k, v = chip.dataset.v;
+      if (k === 'urgentOnly') {
+        filterState.urgentOnly = !filterState.urgentOnly;
+      } else {
+        filterState[k] = (filterState[k] === v) ? null : v;
+      }
+      syncFilterChips();
+    });
+  });
+
+  document.getElementById('filterResetBtn').addEventListener('click', () => { resetFilters(); syncFilterChips(); });
+  document.getElementById('filterApplyBtn').addEventListener('click', () => {
+    panel.classList.remove('show');
+    renderMarkers();
+    renderList();
+  });
+}
+function resetFilters() {
+  filterState = { urgentOnly:false, order:null, status:null, district:null, contractor:null };
+  renderMarkers();
+  renderList();
+}
+function syncFilterChips() {
+  document.querySelectorAll('#filterPanel .chip').forEach(chip => {
+    const k = chip.dataset.k, v = chip.dataset.v;
+    let active;
+    if (k === 'urgentOnly') active = filterState.urgentOnly;
+    else active = filterState[k] === v;
+    chip.classList.toggle('active', active);
+  });
+}
+
+/* ---------------- 一覧 ---------------- */
+function renderList() {
+  const list = document.getElementById('caseList');
+  const cases = filteredCases().slice().sort((a, b) => (Number(a.no) || 0) - (Number(b.no) || 0));
+  if (cases.length === 0) {
+    list.innerHTML = '<div id="emptyState">該当する案件がありません。<br>右下の「＋」または設定からExcelを取り込んでください。</div>';
+    return;
+  }
+  list.innerHTML = cases.map(c => {
+    const color = pinColor(c);
+    const tags = [];
+    if (c.urgent === '緊急') tags.push('<span class="tag urgent">緊急</span>');
+    if (c.order) tags.push(`<span class="tag">発注:${escapeHtml(c.order)}</span>`);
+    if (c.status) tags.push(`<span class="tag">状態:${escapeHtml(c.status)}</span>`);
+    if (c.contractor) tags.push(`<span class="tag">${escapeHtml(c.contractor)}</span>`);
+    if (!(typeof c.lat === 'number' && typeof c.lng === 'number')) tags.push('<span class="tag">📍未登録</span>');
+    return `<div class="caseCard" style="border-left-color:${color};" data-id="${c.id}">
+      <div class="row1"><span class="no">No.${escapeHtml(c.no || '-')}</span><span class="district">${escapeHtml(c.district || '地区未設定')}</span></div>
+      <div class="place">${escapeHtml(c.place || '(場所未入力)')}</div>
+      <div class="content">${escapeHtml((c.content || '').slice(0, 60))}</div>
+      <div class="tags">${tags.join('')}</div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.caseCard').forEach(card => {
+    card.addEventListener('click', () => openDetailModal(card.dataset.id));
+  });
+}
+
+/* ---------------- 集計 ---------------- */
+function renderSummary() {
+  const el = document.getElementById('summaryView');
+  const cases = appData.cases;
+  const total = cases.length;
+  const urgent = cases.filter(c => c.urgent === '緊急').length;
+  const wardRequest = cases.filter(c => c.wardRequest === '○').length;
+  const rainyDay = cases.filter(c => c.rainyDay === '○').length;
+  const noCoord = cases.filter(c => !(typeof c.lat === 'number' && typeof c.lng === 'number')).length;
+
+  const byStatus = STATUS_OPTIONS.map(s => ({ label: s, count: cases.filter(c => c.status === s).length }));
+  const byOrder = ORDER_OPTIONS.map(o => ({ label: o, count: cases.filter(c => c.order === o).length }));
+  const byDistrict = DISTRICTS.map(d => ({ label: d, count: cases.filter(c => c.district === d).length })).filter(x => x.count > 0);
+  const byContractor = CONTRACTORS.map(cn => ({ label: cn, count: cases.filter(c => c.contractor === cn).length }));
+
+  const maxStatus = Math.max(1, ...byStatus.map(x => x.count));
+  const maxOrder = Math.max(1, ...byOrder.map(x => x.count));
+  const maxDistrict = Math.max(1, ...byDistrict.map(x => x.count));
+  const maxContractor = Math.max(1, ...byContractor.map(x => x.count));
+
+  const barHtml = (arr, max) => arr.map(x => `
+    <div class="barRow">
+      <div class="label">${escapeHtml(x.label)}</div>
+      <div class="track"><div class="fill" style="width:${(x.count / max * 100).toFixed(0)}%;"></div></div>
+      <div class="count">${x.count}</div>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <div class="summaryCard">
+      <h2>件数サマリー</h2>
+      <div class="bigNumRow">
+        <div class="bigNum"><div class="n">${total}</div><div class="l">総案件数</div></div>
+        <div class="bigNum"><div class="n">${urgent}</div><div class="l">緊急</div></div>
+        <div class="bigNum"><div class="n">${wardRequest}</div><div class="l">区の要望</div></div>
+        <div class="bigNum"><div class="n">${rainyDay}</div><div class="l">雨の日</div></div>
+      </div>
+    </div>
+    <div class="summaryCard">
+      <h2>発注状況ごとの件数</h2>
+      ${barHtml(byOrder, maxOrder)}
+    </div>
+    <div class="summaryCard">
+      <h2>状態ごとの件数</h2>
+      ${barHtml(byStatus, maxStatus)}
+    </div>
+    <div class="summaryCard">
+      <h2>業者ごとの件数</h2>
+      ${barHtml(byContractor, maxContractor)}
+    </div>
+    <div class="summaryCard">
+      <h2>地区ごとの件数</h2>
+      ${barHtml(byDistrict, maxDistrict)}
+    </div>
+    <div class="summaryCard">
+      <h2>その他</h2>
+      ${barHtml([{label:'座標未登録', count:noCoord}], Math.max(1,total))}
+    </div>
+  `;
+}
+
+/* ---------------- 案件詳細モーダル ---------------- */
+function wireDetailModal() {
+  document.getElementById('detailCloseBtn').addEventListener('click', () => closeModal('detailModal'));
+  document.getElementById('detailEditBtn').addEventListener('click', () => { closeModal('detailModal'); openEditModal(currentDetailCaseId); });
+  document.getElementById('detailEditBtn2').addEventListener('click', () => { closeModal('detailModal'); openEditModal(currentDetailCaseId); });
+  document.getElementById('detailDeleteBtn').addEventListener('click', async () => {
+    const ok = await showConfirm('この案件を削除します。よろしいですか？（元に戻せません）', '削除する', true);
+    if (!ok) return;
+    appData.cases = appData.cases.filter(c => c.id !== currentDetailCaseId);
+    await persistData();
+    closeModal('detailModal');
+    renderAll();
+    showToast('削除しました');
+  });
+  document.getElementById('detailModal').addEventListener('click', (e) => { if (e.target.id === 'detailModal') closeModal('detailModal'); });
+}
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+
+function findCase(id) { return appData.cases.find(c => c.id === id); }
+
+function openDetailModal(id) {
+  const c = findCase(id);
+  if (!c) return;
+  currentDetailCaseId = id;
+  const body = document.getElementById('detailBody');
+  const badges = [];
+  if (c.urgent === '緊急') badges.push('<span class="tag urgent">🚨 緊急</span>');
+  if (c.wardRequest === '○') badges.push('<span class="tag">区の要望</span>');
+  if (c.rainyDay === '○') badges.push('<span class="tag">雨の日</span>');
+  if (c.survey === '○') badges.push('<span class="tag">調査</span>');
+  if (c.mapCheck === '○') badges.push('<span class="tag">公図チェック</span>');
+
+  const field = (label, value) => `<div class="detailField"><div class="k">${label}</div><div class="v">${escapeHtml(value || '（未入力）')}</div></div>`;
+
+  let html = `<div class="detailBadges">${badges.join('') || ''}</div>`;
+  html += field('番号', c.no);
+  html += field('通報処理簿番号', c.ticketNo);
+  html += field('受付日', formatDateDisplay(c.receivedDate));
+  html += field('地区', c.district);
+  html += field('場所', c.place);
+  html += field('通報内容', c.content);
+  html += field('現地確認日', formatDateDisplay(c.inspectionDate));
+  html += field('備考', c.memo);
+  html += field('発注', c.order);
+  html += field('担当業者', c.contractor);
+  html += field('状態', c.status);
+  html += field('連絡', c.contact);
+
+  if (typeof c.lat === 'number' && typeof c.lng === 'number') {
+    html += field('座標', `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`);
+    html += `<a class="gmapBtn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${c.lat},${c.lng}">📍 Googleマップで開く（経路案内）</a>`;
+  } else {
+    html += `<div class="warnBox">座標が未登録です。編集画面から位置を登録してください。</div>`;
+  }
+
+  if (c.photos && c.photos.length) {
+    html += `<div class="detailField"><div class="k">写真（${c.photos.length}枚）</div><div class="photoGrid">`;
+    html += c.photos.map(p => `<img src="${p.dataUrl}">`).join('');
+    html += `</div></div>`;
+  }
+
+  body.innerHTML = html;
+  openModal('detailModal');
+}
+
+/* ---------------- 案件編集モーダル ---------------- */
+function softSelectHtml(id, options, currentValue, includeBlank = true) {
+  const optSet = new Set(options);
+  let html = `<select id="${id}">`;
+  if (includeBlank) html += `<option value=""></option>`;
+  if (currentValue && !optSet.has(currentValue)) {
+    html += `<option value="${escapeHtml(currentValue)}" selected>${escapeHtml(currentValue)}（既存の入力）</option>`;
+  }
+  options.forEach(o => { html += `<option value="${escapeHtml(o)}" ${o === currentValue ? 'selected' : ''}>${escapeHtml(o)}</option>`; });
+  html += `</select>`;
+  return html;
+}
+function nextCaseNo() {
+  const nums = appData.cases.map(c => Number(c.no)).filter(n => !isNaN(n));
+  return nums.length ? Math.max(...nums) + 1 : 1;
+}
+function blankCase() {
+  return {
+    id: uuid(), no: String(nextCaseNo()), ticketNo:'', receivedDate: todayStr(), district:'', place:'', content:'',
+    inspectionDate:'', memo:'', order:'', contractor:'', urgent:'', wardRequest:'', rainyDay:'', status:'', survey:'', mapCheck:'', contact:'',
+    lat:null, lng:null, photos:[], createdAt: nowIso(), updatedAt: nowIso(), source:'app',
+  };
+}
+function openEditModal(id) {
+  editingCase = id ? JSON.parse(JSON.stringify(findCase(id))) : blankCase();
+  editingPhotos = editingCase.photos ? editingCase.photos.slice() : [];
+  document.getElementById('editModalTitle').textContent = id ? '案件を編集' : '新しい案件を登録';
+  renderEditForm();
+  openModal('editModal');
+}
+function renderEditForm() {
+  const c = editingCase;
+  const body = document.getElementById('editBody');
+  body.innerHTML = `
+    <div class="formGroup"><label>通報処理簿番号</label><input type="text" id="f_ticketNo" value="${escapeHtml(c.ticketNo)}"></div>
+    <div class="formGroup"><label>受付日</label><input type="date" id="f_receivedDate" value="${escapeHtml(c.receivedDate)}"></div>
+    <div class="formGroup"><label>地区</label>${softSelectHtml('f_district', DISTRICTS, c.district)}</div>
+    <div class="formGroup"><label>場所</label><input type="text" id="f_place" value="${escapeHtml(c.place)}"></div>
+    <div class="formGroup"><label>通報内容</label><textarea id="f_content">${escapeHtml(c.content)}</textarea></div>
+    <div class="formGroup"><label>現地確認日</label><input type="date" id="f_inspectionDate" value="${escapeHtml(c.inspectionDate)}"></div>
+    <div class="formGroup"><label>備考</label><textarea id="f_memo">${escapeHtml(c.memo)}</textarea></div>
+    <div class="formGroup"><label>発注</label>${softSelectHtml('f_order', ORDER_OPTIONS, c.order)}</div>
+    <div class="formGroup"><label>担当業者</label>${softSelectHtml('f_contractor', CONTRACTORS, c.contractor)}</div>
+    <div class="formGroup"><label>状態</label>${softSelectHtml('f_status', STATUS_OPTIONS, c.status)}</div>
+    <div class="formGroup"><label>連絡</label>${softSelectHtml('f_contact', CONTACT_OPTIONS, c.contact)}</div>
+    <div class="formGroup checkRow"><input type="checkbox" id="f_urgent" ${c.urgent === '緊急' ? 'checked' : ''}><label style="margin:0;">🚨 緊急案件</label></div>
+    <div class="formGroup checkRow"><input type="checkbox" id="f_wardRequest" ${c.wardRequest === '○' ? 'checked' : ''}><label style="margin:0;">区の要望</label></div>
+    <div class="formGroup checkRow"><input type="checkbox" id="f_rainyDay" ${c.rainyDay === '○' ? 'checked' : ''}><label style="margin:0;">雨の日</label></div>
+    <div class="formGroup checkRow"><input type="checkbox" id="f_survey" ${c.survey === '○' ? 'checked' : ''}><label style="margin:0;">調査</label></div>
+    <div class="formGroup checkRow"><input type="checkbox" id="f_mapCheck" ${c.mapCheck === '○' ? 'checked' : ''}><label style="margin:0;">公図チェック</label></div>
+
+    <div class="formGroup">
+      <label>位置情報</label>
+      <div class="coordRow">
+        <input type="number" step="0.000001" id="f_lat" placeholder="緯度" value="${c.lat ?? ''}">
+        <input type="number" step="0.000001" id="f_lng" placeholder="経度" value="${c.lng ?? ''}">
+      </div>
+      <div id="coordWarn"></div>
+      <div class="btnRow">
+        <button type="button" id="btnGeoCurrent">📍 現在地でピン</button>
+        <button type="button" id="btnMapTap">🗺️ 地図タップで指定</button>
+      </div>
+      <div class="btnRow">
+        <input type="text" id="f_addressSearch" placeholder="住所を入力して検索" style="flex:2; padding:11px; border:1px solid var(--border); border-radius:10px;">
+        <button type="button" id="btnAddressSearch" style="flex:1;">🔍 住所から検索</button>
+      </div>
+    </div>
+
+    <div class="formGroup">
+      <label>写真</label>
+      <div id="photoThumbs"></div>
+      <div class="btnRow">
+        <button type="button" id="btnAddPhoto">📷 写真を追加</button>
+      </div>
+      <input type="file" id="f_photoInput" accept="image/*" multiple class="hidden">
+    </div>
+  `;
+  renderPhotoThumbs();
+  wireEditFormButtons();
+  validateCoordDisplay();
+}
+function renderPhotoThumbs() {
+  const el = document.getElementById('photoThumbs');
+  el.innerHTML = editingPhotos.map((p, i) => `
+    <div class="photoThumb"><img src="${p.dataUrl}"><button type="button" class="rm" data-i="${i}">×</button></div>
+  `).join('');
+  el.querySelectorAll('.rm').forEach(btn => {
+    btn.addEventListener('click', () => { editingPhotos.splice(Number(btn.dataset.i), 1); renderPhotoThumbs(); });
+  });
+}
+function validateCoordDisplay() {
+  const latEl = document.getElementById('f_lat'), lngEl = document.getElementById('f_lng');
+  const warnEl = document.getElementById('coordWarn');
+  const lat = parseFloat(latEl.value), lng = parseFloat(lngEl.value);
+  if (isNaN(lat) || isNaN(lng)) { warnEl.innerHTML = ''; return; }
+  const r = validateCoords(lat, lng);
+  if (r.valid && !r.swapped) { warnEl.innerHTML = ''; }
+  else if (r.valid && r.swapped) {
+    warnEl.innerHTML = `<div class="warnBox">緯度と経度が逆のようです。自動的に入れ替えました（緯度${r.lat.toFixed(5)} / 経度${r.lng.toFixed(5)}）。</div>`;
+    latEl.value = r.lat; lngEl.value = r.lng;
+  } else {
+    warnEl.innerHTML = `<div class="warnBox">美浜町の範囲（緯度34.6〜34.9 / 経度136.8〜137.0）から外れています。座標を確認してください。</div>`;
+  }
+}
+function validateCoords(lat, lng) {
+  const inRange = (la, ln) => la >= MIHAMA_BOUNDS.latMin && la <= MIHAMA_BOUNDS.latMax && ln >= MIHAMA_BOUNDS.lngMin && ln <= MIHAMA_BOUNDS.lngMax;
+  if (inRange(lat, lng)) return { lat, lng, swapped: false, valid: true };
+  if (inRange(lng, lat)) return { lat: lng, lng: lat, swapped: true, valid: true };
+  return { lat, lng, swapped: false, valid: false };
+}
+// 座標を確定させる共通処理。editingCase 本体を更新するので、
+// モーダルを閉じて地図タブに移動した後でも値が失われない。
+function applyLatLng(lat, lng, sourceLabel) {
+  const r = validateCoords(lat, lng);
+  editingCase.lat = r.valid ? r.lat : lat;
+  editingCase.lng = r.valid ? r.lng : lng;
+  const latEl = document.getElementById('f_lat'), lngEl = document.getElementById('f_lng');
+  if (latEl && lngEl) {
+    latEl.value = editingCase.lat.toFixed(6);
+    lngEl.value = editingCase.lng.toFixed(6);
+    validateCoordDisplay();
+  }
+  if (sourceLabel) showToast(r.valid ? `${sourceLabel}で座標を設定しました` : `${sourceLabel}で座標を設定しましたが、美浜町の範囲外です`);
+}
+// フォームの入力内容を editingCase に反映する（モーダルを閉じる／再描画する前に必ず呼ぶ）
+function readFormIntoEditingCase() {
+  const c = editingCase;
+  c.ticketNo = trimAll(document.getElementById('f_ticketNo').value);
+  c.receivedDate = document.getElementById('f_receivedDate').value;
+  c.district = document.getElementById('f_district').value;
+  c.place = trimAll(document.getElementById('f_place').value);
+  c.content = trimAll(document.getElementById('f_content').value);
+  c.inspectionDate = document.getElementById('f_inspectionDate').value;
+  c.memo = trimAll(document.getElementById('f_memo').value);
+  c.order = document.getElementById('f_order').value;
+  c.contractor = document.getElementById('f_contractor').value;
+  c.status = document.getElementById('f_status').value;
+  c.contact = document.getElementById('f_contact').value;
+  c.urgent = document.getElementById('f_urgent').checked ? '緊急' : '';
+  c.wardRequest = document.getElementById('f_wardRequest').checked ? '○' : '';
+  c.rainyDay = document.getElementById('f_rainyDay').checked ? '○' : '';
+  c.survey = document.getElementById('f_survey').checked ? '○' : '';
+  c.mapCheck = document.getElementById('f_mapCheck').checked ? '○' : '';
+  const latRaw = document.getElementById('f_lat').value, lngRaw = document.getElementById('f_lng').value;
+  c.lat = latRaw === '' ? null : parseFloat(latRaw);
+  c.lng = lngRaw === '' ? null : parseFloat(lngRaw);
+  c.photos = editingPhotos;
+}
+function resumeEditModalAfterMapPick() {
+  document.getElementById('editModalTitle').textContent = '案件を編集';
+  renderEditForm();
+  openModal('editModal');
+}
+
+function wireEditFormButtons() {
+  document.getElementById('f_lat').addEventListener('input', validateCoordDisplay);
+  document.getElementById('f_lng').addEventListener('input', validateCoordDisplay);
+
+  document.getElementById('btnGeoCurrent').addEventListener('click', () => {
+    if (!navigator.geolocation) { showToast('この端末は位置情報に対応していません'); return; }
+    showToast('現在地を取得中…');
+    navigator.geolocation.getCurrentPosition(
+      pos => applyLatLng(pos.coords.latitude, pos.coords.longitude, '現在地'),
+      () => showToast('現在地を取得できませんでした。設定で位置情報を許可してください'),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+
+  document.getElementById('btnMapTap').addEventListener('click', async () => {
+    const ok = await showConfirm('地図タブに移動します。地図をタップした場所がこの案件の座標になります。');
+    if (!ok) return;
+    readFormIntoEditingCase(); // 入力途中の内容を保持してから移動する
+    mapPickMode = true;
+    closeModal('editModal');
+    document.querySelector('.tabBtn[data-view="mapView"]').click();
+    showToast('地図をタップして位置を指定してください');
+  });
+
+  document.getElementById('btnAddressSearch').addEventListener('click', async () => {
+    const q = trimAll(document.getElementById('f_addressSearch').value);
+    if (!q) return;
+    showToast('住所を検索中…');
+    try {
+      const res = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(q)}`);
+      const list = await res.json();
+      if (!list.length) { showToast('見つかりませんでした'); return; }
+      const [lng, lat] = list[0].geometry.coordinates;
+      applyLatLng(lat, lng, '住所検索');
+    } catch (e) {
+      showToast('検索に失敗しました（通信環境をご確認ください）');
+    }
+  });
+
+  document.getElementById('btnAddPhoto').addEventListener('click', () => document.getElementById('f_photoInput').click());
+  document.getElementById('f_photoInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    for (const file of files) {
+      const dataUrl = await fileToDataUrl(file);
+      const photo = { id: uuid(), dataUrl, takenAt: nowIso() };
+      editingPhotos.push(photo);
+      if (editingCase.lat == null && editingCase.lng == null) {
+        try {
+          const buf = await file.arrayBuffer();
+          const gps = extractExifGps(buf);
+          if (gps) {
+            const ok = await showConfirm(`写真の位置情報（緯度${gps.lat.toFixed(5)} / 経度${gps.lng.toFixed(5)}）が見つかりました。座標として使用しますか？`);
+            if (ok) applyLatLng(gps.lat, gps.lng, '写真のGPS情報');
+          }
+        } catch (err) { /* EXIF読み取り失敗時は無視 */ }
+      }
+    }
+    renderPhotoThumbs();
+    e.target.value = '';
+  });
+}
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function wireEditModal() {
+  document.getElementById('editCancelBtn').addEventListener('click', async () => {
+    const ok = await showConfirm('編集を破棄しますか？');
+    if (ok) closeModal('editModal');
+  });
+  document.getElementById('editSaveBtn').addEventListener('click', async () => {
+    readFormIntoEditingCase();
+    const c = editingCase;
+    c.updatedAt = nowIso();
+    if (!c.createdAt) c.createdAt = nowIso();
+    if (!c.source) c.source = 'app';
+
+    const idx = appData.cases.findIndex(x => x.id === c.id);
+    if (idx >= 0) appData.cases[idx] = c; else appData.cases.push(c);
+
+    await persistData();
+    closeModal('editModal');
+    renderAll();
+    showToast('保存しました');
+  });
+}
+
+/* ---------------- EXIF GPS 抽出 ---------------- */
+function extractExifGps(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  if (view.byteLength < 4 || view.getUint16(0) !== 0xFFD8) return null;
+  let pos = 2;
+  while (pos + 4 <= view.byteLength) {
+    if (view.getUint8(pos) !== 0xFF) break;
+    const marker = view.getUint8(pos + 1);
+    if (marker === 0xD8 || marker === 0xD9 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { pos += 2; continue; }
+    const segLen = view.getUint16(pos + 2);
+    if (marker === 0xE1) {
+      const headerStr = String.fromCharCode(view.getUint8(pos+4), view.getUint8(pos+5), view.getUint8(pos+6), view.getUint8(pos+7));
+      if (headerStr === 'Exif') {
+        const gps = parseTiffForGps(view, pos + 10);
+        if (gps) return gps;
+      }
+    }
+    if (marker === 0xDA) break;
+    pos += 2 + segLen;
+  }
+  return null;
+}
+function parseTiffForGps(view, tiffStart) {
+  const bo = String.fromCharCode(view.getUint8(tiffStart), view.getUint8(tiffStart + 1));
+  const little = bo === 'II';
+  const rd16 = (o) => view.getUint16(tiffStart + o, little);
+  const rd32 = (o) => view.getUint32(tiffStart + o, little);
+  if (rd16(2) !== 42) return null;
+  const ifd0Offset = rd32(4);
+  const numEntries = rd16(ifd0Offset);
+  let gpsIfdOffset = null;
+  for (let i = 0; i < numEntries; i++) {
+    const entryOff = ifd0Offset + 2 + i * 12;
+    if (rd16(entryOff) === 0x8825) { gpsIfdOffset = rd32(entryOff + 8); break; }
+  }
+  if (gpsIfdOffset === null) return null;
+  const gNum = rd16(gpsIfdOffset);
+  let latRef = null, lngRef = null, latVals = null, lngVals = null;
+  const readRational3 = (offset) => [0,1,2].map(k => {
+    const num = rd32(offset + k*8), den = rd32(offset + k*8 + 4);
+    return den === 0 ? 0 : num / den;
+  });
+  for (let j = 0; j < gNum; j++) {
+    const eOff = gpsIfdOffset + 2 + j * 12;
+    const tag = rd16(eOff);
+    if (tag === 1) latRef = String.fromCharCode(view.getUint8(tiffStart + eOff + 8));
+    else if (tag === 3) lngRef = String.fromCharCode(view.getUint8(tiffStart + eOff + 8));
+    else if (tag === 2) latVals = readRational3(rd32(eOff + 8));
+    else if (tag === 4) lngVals = readRational3(rd32(eOff + 8));
+  }
+  if (!latVals || !lngVals) return null;
+  let lat = latVals[0] + latVals[1]/60 + latVals[2]/3600;
+  let lng = lngVals[0] + lngVals[1]/60 + lngVals[2]/3600;
+  if (latRef === 'S') lat = -lat;
+  if (lngRef === 'W') lng = -lng;
+  return { lat, lng };
+}
+
+/* ---------------- Excel 取込・マージ ---------------- */
+// 設定画面はDOMを都度再構築するため、イベント配線は renderSettings() 内で行う。
+function renderSettings() {
+  const el = document.getElementById('settingsView');
+  el.innerHTML = `
+    <div class="settingsGroup">
+      <h2>基本情報</h2>
+      <div class="settingsRow"><span>担当者名</span><input type="text" id="s_savedBy" value="${escapeHtml(appData.savedBy || '')}"></div>
+      <div class="settingsRow"><span>最終保存</span><span>${escapeHtml(new Date(appData.lastSaved).toLocaleString('ja-JP'))}</span></div>
+      <div class="settingsRow"><span>案件数</span><span>${appData.cases.length}件</span></div>
+    </div>
+    <div class="settingsGroup">
+      <h2>Excel連携</h2>
+      <div class="settingsRow"><span>Excelから取込（同期）</span><button id="btnImportExcel">📥 取込</button></div>
+      <div class="settingsRow"><span>Excelへ書き出し</span><button id="btnExportExcel">📤 書き出し</button></div>
+    </div>
+    <div class="settingsGroup">
+      <h2>バックアップ（暗号化ファイル）</h2>
+      <div class="settingsRow"><span>暗号化して書き出し</span><button id="btnExportEnc">📤 data.enc を書き出し</button></div>
+      <div class="settingsRow"><span>暗号化ファイルを読み込み</span><button id="btnImportEnc">📥 data.enc を読み込み</button></div>
+    </div>
+    <div class="settingsGroup">
+      <h2>セキュリティ</h2>
+      <div class="settingsRow"><span>パスワード変更</span><button id="btnChangePassword">変更する</button></div>
+      <div class="settingsRow"><span>今すぐロック</span><button id="btnLockNow2">🔒 ロック</button></div>
+    </div>
+    <div id="appVersion">通報案件マップ v1.0（美浜町役場 建設課）</div>
+  `;
+  document.getElementById('s_savedBy').addEventListener('change', async (e) => {
+    appData.savedBy = trimAll(e.target.value);
+    await persistData();
+    showToast('担当者名を保存しました');
+  });
+  document.getElementById('btnImportExcel').addEventListener('click', () => document.getElementById('excelFileInput').click());
+  document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
+  document.getElementById('btnExportEnc').addEventListener('click', exportEncFile);
+  document.getElementById('btnImportEnc').addEventListener('click', () => document.getElementById('encFileInput').click());
+  document.getElementById('btnChangePassword').addEventListener('click', changePasswordFlow);
+  document.getElementById('btnLockNow2').addEventListener('click', () => document.getElementById('lockNowBtn').click());
+}
+
+async function changePasswordFlow() {
+  const p1 = await showPrompt('新しいパスワードを入力してください（8文字以上）', { password: true });
+  if (p1 === null) return;
+  if (p1.length < 8) { showToast('8文字以上にしてください'); return; }
+  const p2 = await showPrompt('確認のためもう一度入力してください', { password: true });
+  if (p2 === null) return;
+  if (p1 !== p2) { showToast('パスワードが一致しません'); return; }
+  vaultPassword = p1;
+  await persistData();
+  showToast('パスワードを変更しました');
+}
+
+/* ---- Excel 入力欄イベント ---- */
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('excelFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const rows = await parseExcelFile(file);
+      const plan = buildMergePlan(rows);
+      showMergeDialog(plan);
+    } catch (err) {
+      showToast('Excelの読み込みに失敗しました: ' + err.message);
+    }
+  });
+  document.getElementById('encFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    await importEncFile(file);
+  });
+});
+
+function excelCellToStr(v) {
+  if (v === undefined || v === null) return '';
+  if (v instanceof Date) return v;
+  return String(v);
+}
+async function parseExcelFile(file) {
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const sheetName = wb.SheetNames.includes('📋 管理') ? '📋 管理' : wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  const rows = [];
+  for (let i = 2; i < aoa.length; i++) { // 0-index: row0=タイトル, row1=見出し, row2以降=データ
+    const r = aoa[i];
+    if (!r) continue;
+    const get = (colIdx) => r[colIdx];
+    const ticketNo = trimAll(excelCellToStr(get(1)));
+    const content = trimAll(excelCellToStr(get(5)));
+    if (!ticketNo && !content) continue; // 取込対象外
+    let place = excelCellToStr(get(4));
+    if (typeof place === 'string' && place.trim().startsWith('=')) place = ''; // 数式残骸を除去
+    rows.push({
+      no: trimAll(excelCellToStr(get(0))),
+      ticketNo,
+      receivedDate: normalizeDateField(get(2)),
+      district: normalizeMaru(excelCellToStr(get(3))),
+      place: normalizeMaru(place),
+      content: normalizeMaru(content),
+      inspectionDate: normalizeDateField(get(6)),
+      memo: normalizeMaru(excelCellToStr(get(7))),
+      order: normalizeMaru(excelCellToStr(get(8))),
+      contractor: normalizeMaru(excelCellToStr(get(9))),
+      urgent: normalizeMaru(excelCellToStr(get(10))),
+      wardRequest: normalizeMaru(excelCellToStr(get(11))),
+      rainyDay: normalizeMaru(excelCellToStr(get(12))),
+      status: normalizeMaru(excelCellToStr(get(13))),
+      survey: normalizeMaru(excelCellToStr(get(14))),
+      mapCheck: normalizeMaru(excelCellToStr(get(15))),
+      contact: normalizeMaru(excelCellToStr(get(16))),
+    });
+  }
+  return rows;
+}
+
+function buildMergePlan(importedRows) {
+  const existing = appData.cases;
+  const byTicket = new Map();
+  existing.forEach(c => { if (c.ticketNo) byTicket.set(c.ticketNo, c); });
+  const matchedIds = new Set();
+  const updated = [], added = [];
+
+  importedRows.forEach(row => {
+    let match = row.ticketNo ? byTicket.get(row.ticketNo) : null;
+    if (!match) {
+      match = existing.find(c => !matchedIds.has(c.id) && !c.ticketNo &&
+        c.district === row.district && c.place === row.place && c.content === row.content);
+    }
+    if (match) {
+      matchedIds.add(match.id);
+      updated.push({ target: match, row });
+    } else {
+      added.push(row);
+    }
+  });
+
+  const missing = existing.filter(c => c.ticketNo && !matchedIds.has(c.id));
+  const appOnly = existing.filter(c => !c.ticketNo && !matchedIds.has(c.id));
+
+  return { updated, added, missing, appOnly };
+}
+
+let currentMergePlan = null;
+let mergeMissingAction = 'keep'; // keep | delete
+let mergeAppOnlyAction = 'keep';
+
+function wireMergeModal() {
+  document.getElementById('mergeCancelBtn').addEventListener('click', () => { closeModal('mergeModal'); currentMergePlan = null; });
+  document.getElementById('mergeApplyBtn').addEventListener('click', applyMergePlan);
+}
+function showMergeDialog(plan) {
+  currentMergePlan = plan;
+  mergeMissingAction = 'keep';
+  mergeAppOnlyAction = 'keep';
+  renderMergeDialog();
+  openModal('mergeModal');
+}
+function renderMergeDialog() {
+  const plan = currentMergePlan;
+  const body = document.getElementById('mergeBody');
+  let html = `
+    <div class="mergeSummary"><div class="num">${plan.updated.length}</div>件を更新します（座標・写真は保持されます）</div>
+    <div class="mergeSummary"><div class="num">${plan.added.length}</div>件を新規に追加します</div>
+  `;
+  if (plan.missing.length) {
+    html += `<div class="mergeSummary">
+      <div class="num">${plan.missing.length}</div>件がExcelから見当たらなくなりました（削除された可能性があります）
+      <div class="mergeChoice">
+        <button data-act="keep" class="${mergeMissingAction==='keep'?'sel':''}">保持する</button>
+        <button data-act="delete" class="${mergeMissingAction==='delete'?'sel':''}">削除する</button>
+      </div>
+    </div>`;
+  }
+  if (plan.appOnly.length) {
+    html += `<div class="mergeSummary">
+      <div class="num">${plan.appOnly.length}</div>件がアプリ限定の案件です（Excelには存在しません）
+      <div class="mergeChoice">
+        <button data-act="keep" class="${mergeAppOnlyAction==='keep'?'sel':''}" data-group="appOnly">保持する</button>
+        <button data-act="delete" class="${mergeAppOnlyAction==='delete'?'sel':''}" data-group="appOnly">削除する</button>
+      </div>
+    </div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('.mergeChoice button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const isAppOnly = btn.dataset.group === 'appOnly';
+      if (isAppOnly) mergeAppOnlyAction = btn.dataset.act; else mergeMissingAction = btn.dataset.act;
+      renderMergeDialog();
+    });
+  });
+}
+async function applyMergePlan() {
+  const plan = currentMergePlan;
+  if (!plan) return;
+  plan.updated.forEach(({ target, row }) => {
+    Object.assign(target, row);
+    target.updatedAt = nowIso();
+    target.source = 'excel';
+  });
+  plan.added.forEach(row => {
+    appData.cases.push({
+      id: uuid(), ...row, lat: null, lng: null, photos: [], createdAt: nowIso(), updatedAt: nowIso(), source: 'excel',
+    });
+  });
+  if (mergeMissingAction === 'delete') {
+    const missingIds = new Set(plan.missing.map(c => c.id));
+    appData.cases = appData.cases.filter(c => !missingIds.has(c.id));
+  }
+  if (mergeAppOnlyAction === 'delete') {
+    const appOnlyIds = new Set(plan.appOnly.map(c => c.id));
+    appData.cases = appData.cases.filter(c => !appOnlyIds.has(c.id));
+  }
+  await persistData();
+  closeModal('mergeModal');
+  currentMergePlan = null;
+  renderAll();
+  showToast('Excelの内容を取り込みました');
+}
+
+/* ---------------- Excel 書き出し ---------------- */
+function exportExcel() {
+  const rows = appData.cases.slice().sort((a,b) => (Number(a.no)||0) - (Number(b.no)||0)).map(c => FIELD_KEYS.map(k => {
+    if (k === 'receivedDate' || k === 'inspectionDate') {
+      const v = c[k];
+      return v ? new Date(v + 'T00:00:00') : '';
+    }
+    return c[k] ?? '';
+  }));
+  const aoa = [
+    ['　通報案件管理　業者別', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+    COLUMN_HEADERS,
+    ...rows,
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '📋 管理');
+  XLSX.writeFile(wb, `通報案件管理簿_${todayStr()}.xlsx`, { cellDates: true });
+  showToast('Excelファイルを書き出しました');
+}
+
+/* ---------------- 暗号化バックアップファイル 入出力 ---------------- */
+function concatBytes(...arrs) {
+  const total = arrs.reduce((n, a) => n + a.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  arrs.forEach(a => { out.set(a, off); off += a.length; });
+  return out;
+}
+async function exportEncFile() {
+  const enc = await encryptJSON(appData, vaultPassword);
+  const magic = new TextEncoder().encode(ENC_MAGIC);
+  const blobBytes = concatBytes(magic, enc.salt, enc.iv, enc.cipher);
+  const blob = new Blob([blobBytes], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `data_${todayStr()}.enc`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  showToast('暗号化ファイルを書き出しました');
+}
+async function importEncFile(file) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const magicLen = ENC_MAGIC.length;
+  const magic = new TextDecoder().decode(buf.slice(0, magicLen));
+  if (magic !== ENC_MAGIC) { showToast('このファイルは対応形式ではありません'); return; }
+  const salt = buf.slice(magicLen, magicLen + 16);
+  const iv = buf.slice(magicLen + 16, magicLen + 16 + 12);
+  const cipher = buf.slice(magicLen + 16 + 12);
+
+  const pw = await showPrompt('バックアップファイルのパスワードを入力してください', { password: true });
+  if (pw === null) return;
+  try {
+    const decoded = await decryptJSON({ salt, iv, cipher }, pw);
+    const ok = await showConfirm(`このファイルを読み込むと、現在のデータ（${appData.cases.length}件）を置き換えます。よろしいですか？`, '読み込む', true);
+    if (!ok) return;
+    appData = decoded;
+    await persistData();
+    renderAll();
+    showToast('バックアップから復元しました');
+  } catch (e) {
+    showToast('パスワードが違うか、ファイルが壊れています');
+  }
+}
+
+</script>
+</body>
+</html>
