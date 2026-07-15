@@ -9,11 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="通報案件マップ">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1f2933">
+<meta name="color-scheme" content="light">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231f2933'/%3E%3Cpath d='M50 20c-13 0-24 11-24 24 0 18 24 36 24 36s24-18 24-36c0-13-11-24-24-24z' fill='%233673b8'/%3E%3Ccircle cx='50' cy='44' r='9' fill='white'/%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231f2933'/%3E%3Cpath d='M50 20c-13 0-24 11-24 24 0 18 24 36 24 36s24-18 24-36c0-13-11-24-24-24z' fill='%233673b8'/%3E%3Ccircle cx='50' cy='44' r='9' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{
+  color-scheme: light;
   --red:#d64545; --gray:#9aa3ab; --yellow:#d8a413; --green:#2f9e63; --blue:#3673b8;
   --bg:#f4f5f7; --card:#ffffff; --text:#1f2933; --sub:#6b7684; --border:#dde1e6;
   --header-h:56px; --tab-h:64px;
@@ -41,6 +43,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 .lockBox label{display:block; font-size:13px; color:var(--sub); margin:14px 0 6px;}
 .lockBox input[type=password], .lockBox input[type=text]{
   width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; font-size:16px;
+  background:#fff; color:var(--text);
 }
 .lockBox button.primary{
   width:100%; margin-top:20px; padding:14px; border:none; border-radius:10px;
@@ -160,7 +163,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 }
 .settingsRow button{border:none; background:none; color:var(--blue); font-size:15px; font-weight:600; padding:4px;}
 .settingsRow button.danger{color:var(--red);}
-.settingsRow input[type=text]{border:1px solid var(--border); border-radius:8px; padding:8px; width:140px; text-align:right;}
+.settingsRow input[type=text]{border:1px solid var(--border); border-radius:8px; padding:8px; width:140px; text-align:right; background:#fff; color:var(--text);}
 #appVersion{font-size:11px; color:var(--sub); text-align:center; margin-top:8px;}
 
 /* ---------- モーダル共通 ---------- */
@@ -196,9 +199,9 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 /* 編集フォーム */
 .formGroup{margin-bottom:16px;}
 .formGroup label{display:block; font-size:12px; color:var(--sub); margin-bottom:6px;}
-.formGroup input[type=text], .formGroup input[type=date], .formGroup input[type=number],
+.formGroup input[type=text], .formGroup input[type=date], .formGroup input[type=time], .formGroup input[type=number],
 .formGroup select, .formGroup textarea{
-  width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; background:#fff;
+  width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; background:#fff; color:var(--text);
 }
 .formGroup textarea{min-height:70px; resize:vertical;}
 .checkRow{display:flex; align-items:center; gap:10px; padding:6px 0;}
@@ -284,8 +287,14 @@ input,select,textarea{font-family:inherit; font-size:16px;}
       <div id="listToolbar">
         <button class="pillBtn" id="listFilterOpenBtn">🔎 絞り込み</button>
         <button class="pillBtn hidden" id="listFilterClearBtn">条件を解除</button>
+        <button class="pillBtn" id="reportSelectBtn">📷 帳票出力</button>
       </div>
       <div id="caseList"></div>
+      <div id="reportActionBar" class="hidden" style="position:absolute; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--border); padding:10px 14px calc(14px + var(--safe-b)); display:flex; gap:10px; align-items:center;">
+        <span id="reportSelectCount" style="font-size:13px; color:var(--sub); flex:1;">0件選択中</span>
+        <button id="reportCancelBtn" style="padding:11px 14px; border-radius:10px; border:1px solid var(--border); background:#fff;">キャンセル</button>
+        <button id="reportExportBtn" class="primary" style="padding:11px 14px; border-radius:10px; border:none; background:var(--blue); color:#fff; font-weight:700;">帳票を出力</button>
+      </div>
     </section>
 
     <!-- 集計タブ -->
@@ -308,8 +317,12 @@ input,select,textarea{font-family:inherit; font-size:16px;}
   <div id="filterSheet">
     <h2>絞り込み</h2>
     <div class="filterGroup">
-      <label class="title">緊急のみ</label>
-      <div class="chipRow"><button class="chip" data-f="urgentOnly" data-v="1">🚨 緊急のみ表示</button></div>
+      <label class="title">○の有無</label>
+      <div class="chipRow">
+        <button class="chip" data-k="urgentOnly" data-v="1">🚨 緊急案件</button>
+        <button class="chip" data-k="wardRequestOnly" data-v="1">区の要望</button>
+        <button class="chip" data-k="rainyDayOnly" data-v="1">雨の日</button>
+      </div>
     </div>
     <div class="filterGroup">
       <label class="title">発注</label>
@@ -324,8 +337,23 @@ input,select,textarea{font-family:inherit; font-size:16px;}
       <div class="chipRow" id="filterDistrict"></div>
     </div>
     <div class="filterGroup">
+      <label class="title">東部・西部</label>
+      <div class="chipRow" id="filterZone"></div>
+    </div>
+    <div class="filterGroup">
       <label class="title">担当業者</label>
       <div class="chipRow" id="filterContractor"></div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">受付日の期間</label>
+      <div class="coordRow">
+        <input type="date" id="filterDateFrom" style="flex:1; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text);">
+        <input type="date" id="filterDateTo" style="flex:1; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text);">
+      </div>
+    </div>
+    <div class="filterGroup">
+      <label class="title">キーワード検索（場所・内容・備考など）</label>
+      <input type="text" id="filterKeyword" placeholder="例：野間" style="width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text);">
     </div>
     <div class="filterActions">
       <button id="filterResetBtn">すべて解除</button>
@@ -382,12 +410,13 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 
 <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden">
 <input type="file" id="encFileInput" accept=".enc" class="hidden">
+<input type="file" id="formTemplateFileInput" accept=".xlsx" class="hidden">
 
 <!-- ===================== 汎用ダイアログ（確認／入力） ===================== -->
 <div class="modalOverlay" id="genericModal" style="z-index:2000;">
   <div style="position:absolute; left:16px; right:16px; top:50%; transform:translateY(-50%); background:var(--card); border-radius:14px; padding:20px;">
     <p id="genericModalMsg" style="font-size:15px; line-height:1.6; white-space:pre-wrap; margin:0 0 16px;"></p>
-    <input type="text" id="genericModalInput" class="hidden" style="width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; margin-bottom:14px;">
+    <input type="text" id="genericModalInput" class="hidden" style="width:100%; padding:11px; border:1px solid var(--border); border-radius:10px; margin-bottom:14px; background:#fff; color:var(--text);">
     <div style="display:flex; gap:10px;">
       <button id="genericModalCancel" style="flex:1; padding:12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:14px;">キャンセル</button>
       <button id="genericModalOk" style="flex:1; padding:12px; border-radius:10px; border:none; background:var(--blue); color:#fff; font-weight:700; font-size:14px;">OK</button>
@@ -399,6 +428,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -414,6 +444,10 @@ const STATUS_OPTIONS = ['覚え','工事完了','完了届渡し済','請求書�
 const CONTACT_OPTIONS = ['連絡予定','連絡済み'];
 const COMPLETE_STATUSES = ['完了','工事完了','完了届渡し済','請求書作成済'];
 const STATUS_BADGE = {'工事完了':'工','完了届渡し済':'届','請求書作成済':'請','完了':'完'};
+
+const ZONES = ['東部','西部'];
+const SUMMARY_CHOICES = ['路面関係','排水関係','河川海岸関係','県土木関係','農業施設関係','その他'];
+const LEVEL_OPTIONS = ['強い','普通','少ない'];
 
 const MIHAMA_CENTER = [34.77882, 136.90817];
 const MIHAMA_BOUNDS = { latMin: 34.6, latMax: 34.9, lngMin: 136.8, lngMax: 137.0 };
@@ -515,30 +549,39 @@ function openDb() {
     req.onerror = () => reject(req.error);
   });
 }
-async function getVaultRecord() {
+async function getRecordById(id) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE, 'readonly');
-    const req = tx.objectStore(DB_STORE).get('main');
+    const req = tx.objectStore(DB_STORE).get(id);
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
 }
-async function putVaultRecord(record) {
+async function putRecordById(id, record) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE, 'readwrite');
-    tx.objectStore(DB_STORE).put({ id: 'main', ...record });
+    tx.objectStore(DB_STORE).put({ id, ...record });
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
 }
+async function getVaultRecord() { return getRecordById('main'); }
+async function putVaultRecord(record) { return putRecordById('main', record); }
 
 /* ---------------- アプリ状態 ---------------- */
 let vaultPassword = null; // メモリ内のみ保持（セッション中の再暗号化用）
 let appData = null;       // { version, lastSaved, savedBy, cases: [] }
 let leafletMap = null, markersLayer = null;
-let filterState = { urgentOnly:false, order:null, status:null, district:null, contractor:null };
+function emptyFilterState() {
+  return {
+    urgentOnly:false, wardRequestOnly:false, rainyDayOnly:false,
+    order:null, status:null, district:null, zone:null, contractor:null,
+    dateFrom:'', dateTo:'', keyword:'',
+  };
+}
+let filterState = emptyFilterState();
 let currentDetailCaseId = null;
 let editingCase = null;   // 編集中の案件データ（保存前の作業用コピー）
 let editingPhotos = [];   // 編集中の写真配列
@@ -631,7 +674,7 @@ function wireLockScreen() {
     err.textContent = '';
     if (p1.length < 8) { err.textContent = 'パスワードは8文字以上にしてください'; return; }
     if (p1 !== p2) { err.textContent = 'パスワードが一致しません'; return; }
-    appData = { version: 1, lastSaved: nowIso(), savedBy: name || '担当者', cases: [] };
+    appData = { version: 1, lastSaved: nowIso(), savedBy: name || '担当者', cases: [], lastEncBackup: null, settings: {} };
     vaultPassword = p1;
     await persistData();
     enterApp();
@@ -649,6 +692,7 @@ async function doUnlock() {
     const record = await getVaultRecord();
     const decrypted = await decryptJSON(record, pw);
     appData = decrypted;
+    ensureAppDataShape(appData);
     vaultPassword = pw;
     enterApp();
   } catch (e) {
@@ -656,10 +700,44 @@ async function doUnlock() {
   }
 }
 
-function enterApp() {
+function ensureAppDataShape(data) {
+  if (data.lastEncBackup === undefined) data.lastEncBackup = null;
+  if (!data.settings || typeof data.settings !== 'object') data.settings = {};
+}
+
+// 同期先(GitHub)の接続設定は端末ごとに独立させ、data.enc の同期対象から除外する。
+// appData に含めてしまうと、同期のたびに相手端末のトークンで自分のトークンが
+// 上書きされてしまうため、別のIndexedDBレコード('sync')として保持する。
+let syncConfig = { githubOwner:'', githubRepo:'', githubPath:'data.enc', githubBranch:'main', githubToken:'', githubTokenExpiresAt:'', githubLastSha:'', githubLastSyncAt:'' };
+async function loadSyncConfig() {
+  syncConfig = { githubOwner:'', githubRepo:'', githubPath:'data.enc', githubBranch:'main', githubToken:'', githubTokenExpiresAt:'', githubLastSha:'', githubLastSyncAt:'' };
+  try {
+    const record = await getRecordById('sync');
+    if (record) {
+      const decoded = await decryptJSON(record, vaultPassword);
+      syncConfig = Object.assign({}, syncConfig, decoded);
+    }
+  } catch (e) { /* 復号できない場合は既定値のまま扱う */ }
+}
+async function persistSyncConfig() {
+  const enc = await encryptJSON(syncConfig, vaultPassword);
+  await putRecordById('sync', { salt: enc.salt, iv: enc.iv, cipher: enc.cipher, updatedAt: nowIso() });
+}
+
+let storagePersisted = null;
+async function requestPersistentStorage() {
+  if (!(navigator.storage && navigator.storage.persist && navigator.storage.persisted)) { storagePersisted = null; return; }
+  try {
+    storagePersisted = await navigator.storage.persisted();
+    if (!storagePersisted) storagePersisted = await navigator.storage.persist();
+  } catch (e) { storagePersisted = null; }
+}
+
+async function enterApp() {
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   document.getElementById('unlockPassword').value = '';
+  await loadSyncConfig();
   initMap();
   wireTabs();
   wireMapUi();
@@ -667,7 +745,9 @@ function enterApp() {
   wireDetailModal();
   wireEditModal();
   wireMergeModal();
+  wireReportSelectUi();
   renderAll();
+  requestPersistentStorage().then(() => renderSettings());
 }
 
 async function persistData() {
@@ -697,6 +777,7 @@ function wireTabs() {
       if (btn.dataset.view === 'mapView' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 50);
       if (btn.dataset.view === 'summaryView') renderSummary();
       if (btn.dataset.view === 'listView') renderList();
+      if (btn.dataset.view === 'settingsView') renderSettings();
     });
   });
   document.getElementById('lockNowBtn').addEventListener('click', async () => {
@@ -747,12 +828,23 @@ function initMap() {
   });
 }
 function filteredCases() {
+  const kw = trimAll(filterState.keyword).toLowerCase();
   return appData.cases.filter(c => {
     if (filterState.urgentOnly && c.urgent !== '緊急') return false;
+    if (filterState.wardRequestOnly && c.wardRequest !== '○') return false;
+    if (filterState.rainyDayOnly && c.rainyDay !== '○') return false;
     if (filterState.order && c.order !== filterState.order) return false;
     if (filterState.status && c.status !== filterState.status) return false;
     if (filterState.district && c.district !== filterState.district) return false;
+    if (filterState.zone && c.zone !== filterState.zone) return false;
     if (filterState.contractor && c.contractor !== filterState.contractor) return false;
+    if (filterState.dateFrom && (!c.receivedDate || c.receivedDate < filterState.dateFrom)) return false;
+    if (filterState.dateTo && (!c.receivedDate || c.receivedDate > filterState.dateTo)) return false;
+    if (kw) {
+      const haystack = [c.place, c.content, c.memo, c.complainantName, c.routeName, c.actionTaken]
+        .map(v => String(v || '').toLowerCase()).join('\n');
+      if (!haystack.includes(kw)) return false;
+    }
     return true;
   });
 }
@@ -772,7 +864,9 @@ function renderMarkers() {
   listClearBtn.classList.toggle('hidden', !active);
 }
 function isFilterActive() {
-  return filterState.urgentOnly || filterState.order || filterState.status || filterState.district || filterState.contractor;
+  const f = filterState;
+  return f.urgentOnly || f.wardRequestOnly || f.rainyDayOnly || f.order || f.status || f.district || f.zone ||
+    f.contractor || f.dateFrom || f.dateTo || trimAll(f.keyword);
 }
 function wireMapUi() {
   document.getElementById('fab').addEventListener('click', () => openEditModal(null));
@@ -783,10 +877,12 @@ function buildChipGroup(containerId, options, key) {
   const el = document.getElementById(containerId);
   el.innerHTML = options.map(o => `<button class="chip" data-k="${key}" data-v="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('');
 }
+const BOOLEAN_FILTER_KEYS = ['urgentOnly', 'wardRequestOnly', 'rainyDayOnly'];
 function wireFilterPanel() {
   buildChipGroup('filterOrder', ORDER_OPTIONS, 'order');
   buildChipGroup('filterStatus', STATUS_OPTIONS, 'status');
   buildChipGroup('filterDistrict', DISTRICTS, 'district');
+  buildChipGroup('filterZone', ZONES, 'zone');
   buildChipGroup('filterContractor', CONTRACTORS, 'contractor');
 
   const panel = document.getElementById('filterPanel');
@@ -800,14 +896,18 @@ function wireFilterPanel() {
   panel.querySelectorAll('.chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const k = chip.dataset.k, v = chip.dataset.v;
-      if (k === 'urgentOnly') {
-        filterState.urgentOnly = !filterState.urgentOnly;
+      if (BOOLEAN_FILTER_KEYS.includes(k)) {
+        filterState[k] = !filterState[k];
       } else {
         filterState[k] = (filterState[k] === v) ? null : v;
       }
       syncFilterChips();
     });
   });
+
+  document.getElementById('filterDateFrom').addEventListener('change', (e) => { filterState.dateFrom = e.target.value; });
+  document.getElementById('filterDateTo').addEventListener('change', (e) => { filterState.dateTo = e.target.value; });
+  document.getElementById('filterKeyword').addEventListener('input', (e) => { filterState.keyword = e.target.value; });
 
   document.getElementById('filterResetBtn').addEventListener('click', () => { resetFilters(); syncFilterChips(); });
   document.getElementById('filterApplyBtn').addEventListener('click', () => {
@@ -817,21 +917,25 @@ function wireFilterPanel() {
   });
 }
 function resetFilters() {
-  filterState = { urgentOnly:false, order:null, status:null, district:null, contractor:null };
+  filterState = emptyFilterState();
   renderMarkers();
   renderList();
 }
 function syncFilterChips() {
   document.querySelectorAll('#filterPanel .chip').forEach(chip => {
     const k = chip.dataset.k, v = chip.dataset.v;
-    let active;
-    if (k === 'urgentOnly') active = filterState.urgentOnly;
-    else active = filterState[k] === v;
+    const active = BOOLEAN_FILTER_KEYS.includes(k) ? filterState[k] : (filterState[k] === v);
     chip.classList.toggle('active', active);
   });
+  document.getElementById('filterDateFrom').value = filterState.dateFrom || '';
+  document.getElementById('filterDateTo').value = filterState.dateTo || '';
+  document.getElementById('filterKeyword').value = filterState.keyword || '';
 }
 
 /* ---------------- 一覧 ---------------- */
+let reportSelectMode = false;
+let reportSelectedIds = new Set();
+
 function renderList() {
   const list = document.getElementById('caseList');
   const cases = filteredCases().slice().sort((a, b) => (Number(a.no) || 0) - (Number(b.no) || 0));
@@ -847,15 +951,56 @@ function renderList() {
     if (c.status) tags.push(`<span class="tag">状態:${escapeHtml(c.status)}</span>`);
     if (c.contractor) tags.push(`<span class="tag">${escapeHtml(c.contractor)}</span>`);
     if (!(typeof c.lat === 'number' && typeof c.lng === 'number')) tags.push('<span class="tag">📍未登録</span>');
-    return `<div class="caseCard" style="border-left-color:${color};" data-id="${c.id}">
-      <div class="row1"><span class="no">No.${escapeHtml(c.no || '-')}</span><span class="district">${escapeHtml(c.district || '地区未設定')}</span></div>
-      <div class="place">${escapeHtml(c.place || '(場所未入力)')}</div>
-      <div class="content">${escapeHtml((c.content || '').slice(0, 60))}</div>
-      <div class="tags">${tags.join('')}</div>
+    const checked = reportSelectedIds.has(c.id);
+    const checkbox = reportSelectMode ? `<input type="checkbox" class="reportCheck" data-id="${c.id}" ${checked ? 'checked' : ''} style="width:22px; height:22px; margin-right:8px;">` : '';
+    return `<div class="caseCard" style="border-left-color:${color}; ${reportSelectMode ? 'display:flex; align-items:flex-start; gap:8px;' : ''}" data-id="${c.id}">
+      ${checkbox}
+      <div style="flex:1; min-width:0;">
+        <div class="row1"><span class="no">No.${escapeHtml(c.no || '-')}</span><span class="district">${escapeHtml(c.district || '地区未設定')}</span></div>
+        <div class="place">${escapeHtml(c.place || '(場所未入力)')}</div>
+        <div class="content">${escapeHtml((c.content || '').slice(0, 60))}</div>
+        <div class="tags">${tags.join('')}</div>
+      </div>
     </div>`;
   }).join('');
   list.querySelectorAll('.caseCard').forEach(card => {
-    card.addEventListener('click', () => openDetailModal(card.dataset.id));
+    card.addEventListener('click', (e) => {
+      if (reportSelectMode) {
+        const id = card.dataset.id;
+        if (reportSelectedIds.has(id)) reportSelectedIds.delete(id); else reportSelectedIds.add(id);
+        renderList();
+        updateReportActionBar();
+      } else {
+        openDetailModal(card.dataset.id);
+      }
+    });
+  });
+}
+
+function updateReportActionBar() {
+  document.getElementById('reportSelectCount').textContent = `${reportSelectedIds.size}件選択中`;
+}
+function wireReportSelectUi() {
+  document.getElementById('reportSelectBtn').addEventListener('click', () => {
+    reportSelectMode = true;
+    reportSelectedIds.clear();
+    document.getElementById('reportActionBar').classList.remove('hidden');
+    renderList();
+    updateReportActionBar();
+  });
+  document.getElementById('reportCancelBtn').addEventListener('click', () => {
+    reportSelectMode = false;
+    reportSelectedIds.clear();
+    document.getElementById('reportActionBar').classList.add('hidden');
+    renderList();
+  });
+  document.getElementById('reportExportBtn').addEventListener('click', async () => {
+    if (reportSelectedIds.size === 0) { showToast('案件を1件以上選択してください'); return; }
+    await exportPhotoReport(Array.from(reportSelectedIds));
+    reportSelectMode = false;
+    reportSelectedIds.clear();
+    document.getElementById('reportActionBar').classList.add('hidden');
+    renderList();
   });
 }
 
@@ -956,13 +1101,23 @@ function openDetailModal(id) {
 
   let html = `<div class="detailBadges">${badges.join('') || ''}</div>`;
   html += field('番号', c.no);
+  html += field('東部・西部区分', c.zone);
   html += field('通報処理簿番号', c.ticketNo);
   html += field('受付日', formatDateDisplay(c.receivedDate));
+  html += field('受付時刻', c.receivedTime);
+  html += field('申出人氏名', c.complainantName);
+  html += field('電話番号', c.phone);
   html += field('地区', c.district);
   html += field('場所', c.place);
+  html += field('路線等名', c.routeName);
   html += field('通報内容', c.content);
+  html += field('通報の概要', c.summaryChoice ? `${c.summaryChoice}. ${SUMMARY_CHOICES[Number(c.summaryChoice) - 1] || ''}` : '');
+  html += field('緊急性', c.urgencyLevel);
+  html += field('公共性', c.publicityLevel);
+  html += field('対処方法（調査結果）', c.actionTaken);
   html += field('現地確認日', formatDateDisplay(c.inspectionDate));
   html += field('備考', c.memo);
+  html += field('受付者', c.receivedBy);
   html += field('発注', c.order);
   html += field('担当業者', c.contractor);
   html += field('状態', c.status);
@@ -981,7 +1136,14 @@ function openDetailModal(id) {
     html += `</div></div>`;
   }
 
+  html += `<div class="btnRow" style="margin-top:16px;">
+    <button type="button" id="detailPhotoReportBtn">📷 写真つき帳票を出力</button>
+    <button type="button" id="detailFormReportBtn">📄 通報処理簿を出力</button>
+  </div>`;
+
   body.innerHTML = html;
+  document.getElementById('detailPhotoReportBtn').addEventListener('click', () => exportPhotoReport([c.id]));
+  document.getElementById('detailFormReportBtn').addEventListener('click', () => exportOfficialForm(c.id));
   openModal('detailModal');
 }
 
@@ -1005,8 +1167,15 @@ function blankCase() {
   return {
     id: uuid(), no: String(nextCaseNo()), ticketNo:'', receivedDate: todayStr(), district:'', place:'', content:'',
     inspectionDate:'', memo:'', order:'', contractor:'', urgent:'', wardRequest:'', rainyDay:'', status:'', survey:'', mapCheck:'', contact:'',
+    zone:'', receivedTime:'', routeName:'', complainantName:'', phone:'', receivedBy:'', actionTaken:'',
+    summaryChoice:'', urgencyLevel:'', publicityLevel:'',
     lat:null, lng:null, photos:[], createdAt: nowIso(), updatedAt: nowIso(), source:'app',
   };
+}
+function nextTicketNo(zone) {
+  if (!zone) return '';
+  const nums = appData.cases.filter(c => c.zone === zone).map(c => parseInt(c.ticketNo, 10)).filter(n => !isNaN(n));
+  return String(nums.length ? Math.max(...nums) + 1 : 1);
 }
 function openEditModal(id) {
   editingCase = id ? JSON.parse(JSON.stringify(findCase(id))) : blankCase();
@@ -1015,26 +1184,34 @@ function openEditModal(id) {
   renderEditForm();
   openModal('editModal');
 }
+function numberedSelectHtml(id, options, currentValue) {
+  let html = `<select id="${id}"><option value=""></option>`;
+  options.forEach((o, i) => {
+    const v = String(i + 1);
+    html += `<option value="${v}" ${v === String(currentValue) ? 'selected' : ''}>${i + 1}. ${escapeHtml(o)}</option>`;
+  });
+  html += `</select>`;
+  return html;
+}
 function renderEditForm() {
   const c = editingCase;
   const body = document.getElementById('editBody');
   body.innerHTML = `
-    <div class="formGroup"><label>通報処理簿番号</label><input type="text" id="f_ticketNo" value="${escapeHtml(c.ticketNo)}"></div>
     <div class="formGroup"><label>受付日</label><input type="date" id="f_receivedDate" value="${escapeHtml(c.receivedDate)}"></div>
-    <div class="formGroup"><label>地区</label>${softSelectHtml('f_district', DISTRICTS, c.district)}</div>
+    <div class="formGroup"><label>受付時刻</label><input type="time" id="f_receivedTime" value="${escapeHtml(c.receivedTime)}"></div>
+    <div class="formGroup"><label>東部・西部区分</label>${softSelectHtml('f_zone', ZONES, c.zone)}</div>
+    <div class="formGroup"><label>通報処理簿番号（受付番号）</label><input type="text" id="f_ticketNo" value="${escapeHtml(c.ticketNo)}" placeholder="東部・西部区分を選ぶと自動採番されます"></div>
+    <div class="formGroup"><label>申出人氏名</label><input type="text" id="f_complainantName" value="${escapeHtml(c.complainantName)}"></div>
+    <div class="formGroup"><label>電話番号</label><input type="text" id="f_phone" value="${escapeHtml(c.phone)}"></div>
     <div class="formGroup"><label>場所</label><input type="text" id="f_place" value="${escapeHtml(c.place)}"></div>
+    <div class="formGroup"><label>路線等名</label><input type="text" id="f_routeName" value="${escapeHtml(c.routeName)}"></div>
     <div class="formGroup"><label>通報内容</label><textarea id="f_content">${escapeHtml(c.content)}</textarea></div>
-    <div class="formGroup"><label>現地確認日</label><input type="date" id="f_inspectionDate" value="${escapeHtml(c.inspectionDate)}"></div>
+    <div class="formGroup"><label>通報の概要</label>${numberedSelectHtml('f_summaryChoice', SUMMARY_CHOICES, c.summaryChoice)}</div>
+    <div class="formGroup"><label>緊急性</label>${softSelectHtml('f_urgencyLevel', LEVEL_OPTIONS, c.urgencyLevel)}</div>
+    <div class="formGroup"><label>公共性</label>${softSelectHtml('f_publicityLevel', LEVEL_OPTIONS, c.publicityLevel)}</div>
+    <div class="formGroup"><label>対処方法（調査結果）</label><textarea id="f_actionTaken">${escapeHtml(c.actionTaken)}</textarea></div>
     <div class="formGroup"><label>備考</label><textarea id="f_memo">${escapeHtml(c.memo)}</textarea></div>
-    <div class="formGroup"><label>発注</label>${softSelectHtml('f_order', ORDER_OPTIONS, c.order)}</div>
-    <div class="formGroup"><label>担当業者</label>${softSelectHtml('f_contractor', CONTRACTORS, c.contractor)}</div>
-    <div class="formGroup"><label>状態</label>${softSelectHtml('f_status', STATUS_OPTIONS, c.status)}</div>
-    <div class="formGroup"><label>連絡</label>${softSelectHtml('f_contact', CONTACT_OPTIONS, c.contact)}</div>
-    <div class="formGroup checkRow"><input type="checkbox" id="f_urgent" ${c.urgent === '緊急' ? 'checked' : ''}><label style="margin:0;">🚨 緊急案件</label></div>
-    <div class="formGroup checkRow"><input type="checkbox" id="f_wardRequest" ${c.wardRequest === '○' ? 'checked' : ''}><label style="margin:0;">区の要望</label></div>
-    <div class="formGroup checkRow"><input type="checkbox" id="f_rainyDay" ${c.rainyDay === '○' ? 'checked' : ''}><label style="margin:0;">雨の日</label></div>
-    <div class="formGroup checkRow"><input type="checkbox" id="f_survey" ${c.survey === '○' ? 'checked' : ''}><label style="margin:0;">調査</label></div>
-    <div class="formGroup checkRow"><input type="checkbox" id="f_mapCheck" ${c.mapCheck === '○' ? 'checked' : ''}><label style="margin:0;">公図チェック</label></div>
+    <div class="formGroup"><label>受付者</label><input type="text" id="f_receivedBy" value="${escapeHtml(c.receivedBy)}"></div>
 
     <div class="formGroup">
       <label>位置情報</label>
@@ -1061,6 +1238,23 @@ function renderEditForm() {
       </div>
       <input type="file" id="f_photoInput" accept="image/*" multiple class="hidden">
     </div>
+
+    <details style="margin-top:8px;">
+      <summary style="font-size:13px; color:var(--sub); padding:8px 0; cursor:pointer;">管理シート用のその他の項目（発注・状態など）</summary>
+      <div style="padding-top:10px;">
+        <div class="formGroup"><label>地区</label>${softSelectHtml('f_district', DISTRICTS, c.district)}</div>
+        <div class="formGroup"><label>現地確認日</label><input type="date" id="f_inspectionDate" value="${escapeHtml(c.inspectionDate)}"></div>
+        <div class="formGroup"><label>発注</label>${softSelectHtml('f_order', ORDER_OPTIONS, c.order)}</div>
+        <div class="formGroup"><label>担当業者</label>${softSelectHtml('f_contractor', CONTRACTORS, c.contractor)}</div>
+        <div class="formGroup"><label>状態</label>${softSelectHtml('f_status', STATUS_OPTIONS, c.status)}</div>
+        <div class="formGroup"><label>連絡</label>${softSelectHtml('f_contact', CONTACT_OPTIONS, c.contact)}</div>
+        <div class="formGroup checkRow"><input type="checkbox" id="f_urgent" ${c.urgent === '緊急' ? 'checked' : ''}><label style="margin:0;">🚨 緊急案件（管理シート用）</label></div>
+        <div class="formGroup checkRow"><input type="checkbox" id="f_wardRequest" ${c.wardRequest === '○' ? 'checked' : ''}><label style="margin:0;">区の要望</label></div>
+        <div class="formGroup checkRow"><input type="checkbox" id="f_rainyDay" ${c.rainyDay === '○' ? 'checked' : ''}><label style="margin:0;">雨の日</label></div>
+        <div class="formGroup checkRow"><input type="checkbox" id="f_survey" ${c.survey === '○' ? 'checked' : ''}><label style="margin:0;">調査</label></div>
+        <div class="formGroup checkRow"><input type="checkbox" id="f_mapCheck" ${c.mapCheck === '○' ? 'checked' : ''}><label style="margin:0;">公図チェック</label></div>
+      </div>
+    </details>
   `;
   renderPhotoThumbs();
   wireEditFormButtons();
@@ -1128,6 +1322,16 @@ function readFormIntoEditingCase() {
   c.rainyDay = document.getElementById('f_rainyDay').checked ? '○' : '';
   c.survey = document.getElementById('f_survey').checked ? '○' : '';
   c.mapCheck = document.getElementById('f_mapCheck').checked ? '○' : '';
+  c.zone = document.getElementById('f_zone').value;
+  c.receivedTime = document.getElementById('f_receivedTime').value;
+  c.routeName = trimAll(document.getElementById('f_routeName').value);
+  c.complainantName = trimAll(document.getElementById('f_complainantName').value);
+  c.phone = trimAll(document.getElementById('f_phone').value);
+  c.receivedBy = trimAll(document.getElementById('f_receivedBy').value);
+  c.actionTaken = trimAll(document.getElementById('f_actionTaken').value);
+  c.summaryChoice = document.getElementById('f_summaryChoice').value;
+  c.urgencyLevel = document.getElementById('f_urgencyLevel').value;
+  c.publicityLevel = document.getElementById('f_publicityLevel').value;
   const latRaw = document.getElementById('f_lat').value, lngRaw = document.getElementById('f_lng').value;
   c.lat = latRaw === '' ? null : parseFloat(latRaw);
   c.lng = lngRaw === '' ? null : parseFloat(lngRaw);
@@ -1142,6 +1346,11 @@ function resumeEditModalAfterMapPick() {
 function wireEditFormButtons() {
   document.getElementById('f_lat').addEventListener('input', validateCoordDisplay);
   document.getElementById('f_lng').addEventListener('input', validateCoordDisplay);
+
+  document.getElementById('f_zone').addEventListener('change', (e) => {
+    const ticketEl = document.getElementById('f_ticketNo');
+    if (!trimAll(ticketEl.value)) ticketEl.value = nextTicketNo(e.target.value);
+  });
 
   document.getElementById('btnGeoCurrent').addEventListener('click', () => {
     if (!navigator.geolocation) { showToast('この端末は位置情報に対応していません'); return; }
@@ -1289,6 +1498,15 @@ function parseTiffForGps(view, tiffStart) {
   return { lat, lng };
 }
 
+function isUrlLike(s) { return /^https?:\/\//i.test(trimAll(s || '')); }
+
+function backupReminderHtml() {
+  const last = appData.lastEncBackup ? new Date(appData.lastEncBackup) : null;
+  const daysSince = last ? (Date.now() - last.getTime()) / 86400000 : Infinity;
+  if (daysSince < 14) return '';
+  return `<div style="margin:0 16px 14px;"><div class="warnBox">${last ? '2週間以上バックアップが取られていません。' : 'まだ一度もバックアップを取っていません。'}下の「data.enc を書き出し」を実行しておくことをおすすめします。</div></div>`;
+}
+
 /* ---------------- Excel 取込・マージ ---------------- */
 // 設定画面はDOMを都度再構築するため、イベント配線は renderSettings() 内で行う。
 function renderSettings() {
@@ -1301,9 +1519,60 @@ function renderSettings() {
       <div class="settingsRow"><span>案件数</span><span>${appData.cases.length}件</span></div>
     </div>
     <div class="settingsGroup">
+      <h2>原本Excelの場所</h2>
+      <div class="settingsRow" style="flex-direction:column; align-items:stretch; gap:8px;">
+        <span>フルパス、またはOneDrive/SharePoint等のURL</span>
+        <input type="text" id="s_originalPath" value="${escapeHtml(appData.settings.originalFilePath || '')}" placeholder="例：¥¥office-nas¥共有¥通報案件管理簿_発注管理シート_改修版.xlsx" style="width:100%; text-align:left;">
+      </div>
+      <div class="settingsRow"><span>原本を開く準備</span><button id="btnCopyOriginalPath">${isUrlLike(appData.settings.originalFilePath) ? '🔗 原本を開く' : '📋 パスをコピー'}</button></div>
+    </div>
+    <div class="settingsGroup">
       <h2>Excel連携</h2>
       <div class="settingsRow"><span>Excelから取込（同期）</span><button id="btnImportExcel">📥 取込</button></div>
       <div class="settingsRow"><span>Excelへ書き出し</span><button id="btnExportExcel">📤 書き出し</button></div>
+      <div style="padding:0 16px 14px; font-size:12px; color:var(--sub); line-height:1.7;">
+        書き出したファイルは3行目以降のデータ行だけをコピーし、原本「通報案件管理簿_発注管理シート_改修版.xlsx」の📋管理シートの同じ範囲に貼り付けてください。原本にはマスタ・自動振り分けシートや関数が含まれるため、<b>ファイルごとの置き換えは行わないでください。</b>
+      </div>
+    </div>
+    <div class="settingsGroup">
+      <h2>通報処理簿の様式</h2>
+      <div class="settingsRow"><span>様式ファイル(.xlsx)</span><span>${appData.settings.formTemplateBase64 ? '✅ 登録済み' : '未登録'}</span></div>
+      <div class="settingsRow"><span>${appData.settings.formTemplateBase64 ? '様式を差し替える' : '様式を取り込む'}</span><button id="btnImportFormTemplate">📥 選択</button></div>
+      ${appData.settings.formTemplateBase64 ? '<div class="settingsRow"><span>様式を削除</span><button class="danger" id="btnRemoveFormTemplate">削除</button></div>' : ''}
+      <div style="padding:0 16px 14px; font-size:12px; color:var(--sub); line-height:1.7;">
+        「R8_通報処理_受付簿.xls」をExcelで開き、「名前を付けて保存」で.xlsx形式に変換してから取り込んでください（変換ソフトを使うとレイアウトが崩れます）。取り込んだ様式は端末内に暗号化して保存され、公開リポジトリには含まれません。
+      </div>
+    </div>
+    <div class="settingsGroup">
+      <h2>端末間同期（GitHub・暗号化データのみ）</h2>
+      ${tokenExpiryWarningHtml()}
+      <div class="settingsRow" style="flex-direction:column; align-items:stretch; gap:8px;">
+        <span>同期用リポジトリ（公開用tsuho-mapとは別の非公開リポジトリ）</span>
+        <input type="text" id="s_ghOwner" value="${escapeHtml(syncConfig.githubOwner)}" placeholder="リポジトリ所有者（ユーザー名）" style="width:100%; text-align:left;">
+        <input type="text" id="s_ghRepo" value="${escapeHtml(syncConfig.githubRepo)}" placeholder="非公開リポジトリ名" style="width:100%; text-align:left;">
+        <input type="text" id="s_ghBranch" value="${escapeHtml(syncConfig.githubBranch || 'main')}" placeholder="ブランチ名（例：main）" style="width:100%; text-align:left;">
+        <input type="text" id="s_ghPath" value="${escapeHtml(syncConfig.githubPath || 'data.enc')}" placeholder="ファイル名（例：data.enc）" style="width:100%; text-align:left;">
+      </div>
+      <div class="settingsRow" style="flex-direction:column; align-items:stretch; gap:8px;">
+        <span>Fine-grained Personal Access Token</span>
+        <input type="password" id="s_ghToken" value="${escapeHtml(syncConfig.githubToken)}" placeholder="トークンを貼り付け" style="width:100%; text-align:left;">
+        <span>トークンの有効期限</span>
+        <input type="date" id="s_ghExpiry" value="${escapeHtml(syncConfig.githubTokenExpiresAt || '')}" style="width:100%; text-align:left;">
+      </div>
+      <div class="settingsRow"><span>最終同期</span><span>${syncConfig.githubLastSyncAt ? new Date(syncConfig.githubLastSyncAt).toLocaleString('ja-JP') : '未実施'}</span></div>
+      <div class="settingsRow"><span>今すぐ同期</span><button id="btnSyncNow">🔄 同期する</button></div>
+      <div style="padding:0 16px 14px; font-size:12px; color:var(--sub); line-height:1.7;">
+        ネット上に置かれるのは暗号化済みデータのみです。トークンは対象リポジトリのみ・Contents権限のみに絞ったFine-grained PATを使い、端末内に暗号化して保存してください。トークンや同期設定は他の端末とは同期されません（端末ごとに個別に登録してください）。
+      </div>
+    </div>
+    <div class="settingsGroup">
+      <h2>データの保存状態</h2>
+      <div class="settingsRow"><span>この端末での永続化</span><span>${storagePersisted === null ? '確認中/未対応' : (storagePersisted ? '✅ 有効' : '⚠️ 無効')}</span></div>
+      <div class="settingsRow"><span>最終バックアップ(data.enc)</span><span>${appData.lastEncBackup ? new Date(appData.lastEncBackup).toLocaleString('ja-JP') : '未実施'}</span></div>
+      ${backupReminderHtml()}
+      <div style="padding:0 16px 14px; font-size:12px; color:var(--sub); line-height:1.7;">
+        iPhoneでは「Safariでそのまま開く」か「ホーム画面に追加して開く」のどちらか一方に統一してご利用ください。両方を切り替えて使うと、片方に登録したデータがもう片方に表示されないことがあります。また、しばらく開かない期間があるとiOS側の仕様でデータが消える場合があるため、区切りの良いタイミングで下の「data.enc を書き出し」による手元バックアップをお願いします。
+      </div>
     </div>
     <div class="settingsGroup">
       <h2>バックアップ（暗号化ファイル）</h2>
@@ -1322,12 +1591,47 @@ function renderSettings() {
     await persistData();
     showToast('担当者名を保存しました');
   });
+  document.getElementById('s_originalPath').addEventListener('change', async (e) => {
+    appData.settings.originalFilePath = trimAll(e.target.value);
+    await persistData();
+    renderSettings();
+  });
+  document.getElementById('btnCopyOriginalPath').addEventListener('click', async () => {
+    const val = appData.settings.originalFilePath || '';
+    if (!val) { showToast('先に原本のパスまたはURLを登録してください'); return; }
+    if (isUrlLike(val)) { window.open(val, '_blank', 'noopener'); return; }
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast('パスをコピーしました。エクスプローラー/Finderに貼り付けて開いてください');
+    } catch (e) {
+      showToast('コピーに失敗しました。長押しで手動コピーしてください');
+    }
+  });
   document.getElementById('btnImportExcel').addEventListener('click', () => document.getElementById('excelFileInput').click());
   document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
   document.getElementById('btnExportEnc').addEventListener('click', exportEncFile);
   document.getElementById('btnImportEnc').addEventListener('click', () => document.getElementById('encFileInput').click());
+  document.getElementById('btnImportFormTemplate').addEventListener('click', () => document.getElementById('formTemplateFileInput').click());
+  const removeTplBtn = document.getElementById('btnRemoveFormTemplate');
+  if (removeTplBtn) removeTplBtn.addEventListener('click', async () => {
+    const ok = await showConfirm('取り込んだ様式ファイルを削除します。よろしいですか？', '削除する', true);
+    if (!ok) return;
+    delete appData.settings.formTemplateBase64;
+    await persistData();
+    renderSettings();
+    showToast('様式ファイルを削除しました');
+  });
   document.getElementById('btnChangePassword').addEventListener('click', changePasswordFlow);
   document.getElementById('btnLockNow2').addEventListener('click', () => document.getElementById('lockNowBtn').click());
+
+  const ghFieldMap = { s_ghOwner:'githubOwner', s_ghRepo:'githubRepo', s_ghBranch:'githubBranch', s_ghPath:'githubPath', s_ghToken:'githubToken', s_ghExpiry:'githubTokenExpiresAt' };
+  Object.entries(ghFieldMap).forEach(([elId, key]) => {
+    document.getElementById(elId).addEventListener('change', async (e) => {
+      syncConfig[key] = trimAll(e.target.value);
+      await persistSyncConfig();
+    });
+  });
+  document.getElementById('btnSyncNow').addEventListener('click', syncWithGitHub);
 }
 
 async function changePasswordFlow() {
@@ -1361,6 +1665,27 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = '';
     if (!file) return;
     await importEncFile(file);
+  });
+  document.getElementById('formTemplateFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!window.ExcelJS) { showToast('様式ファイルの読み込み機能を初期化できませんでした。通信環境をご確認ください'); return; }
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf);
+      if (!wb.getWorksheet('通報処理簿（西部）') && !wb.getWorksheet('通報処理簿（東部）')) {
+        showToast('「通報処理簿（東部）」「通報処理簿（西部）」のシートが見つかりませんでした。ファイルをご確認ください');
+        return;
+      }
+      appData.settings.formTemplateBase64 = arrayBufferToBase64(buf);
+      await persistData();
+      renderSettings();
+      showToast('様式ファイルを取り込みました');
+    } catch (err) {
+      showToast('様式ファイルの読み込みに失敗しました: ' + err.message);
+    }
   });
 });
 
@@ -1529,8 +1854,256 @@ function exportExcel() {
   const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '📋 管理');
-  XLSX.writeFile(wb, `通報案件管理簿_${todayStr()}.xlsx`, { cellDates: true });
-  showToast('Excelファイルを書き出しました');
+  XLSX.writeFile(wb, `通報案件_管理シート貼付用_${todayStr()}.xlsx`, { cellDates: true });
+  showToast('書き出しました。3行目以降のデータ行を原本の📋管理シートに貼り付けてください（ファイルごとの置き換えは不可）');
+}
+
+/* ---------------- 写真つき帳票Excel出力 ---------------- */
+function sanitizeSheetName(name) {
+  const cleaned = String(name || '').replace(/[\\\/\?\*\[\]:]/g, '').trim();
+  return (cleaned || 'シート').slice(0, 31);
+}
+function uniqueSheetName(used, base) {
+  let name = sanitizeSheetName(base);
+  let i = 2;
+  while (used.has(name)) {
+    const suffix = `_${i++}`;
+    name = sanitizeSheetName(base).slice(0, 31 - suffix.length) + suffix;
+  }
+  used.add(name);
+  return name;
+}
+function dataUrlToImagePart(dataUrl) {
+  const m = /^data:image\/(\w+);base64,(.*)$/.exec(dataUrl || '');
+  if (!m) return null;
+  let ext = m[1].toLowerCase();
+  if (ext === 'jpg') ext = 'jpeg';
+  if (!['png', 'jpeg', 'gif'].includes(ext)) ext = 'jpeg';
+  return { base64: m[2], extension: ext };
+}
+
+function buildPhotoReportSheet(workbook, c, sheetName) {
+  const ws = workbook.addWorksheet(sheetName, {
+    pageSetup: {
+      paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+      margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
+    },
+  });
+  ws.columns = [{ width: 3 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }];
+
+  const labelCell = (addr, text) => {
+    const cell = ws.getCell(addr);
+    cell.value = text;
+    cell.font = { size: 9, color: { argb: 'FF6B7684' } };
+    cell.alignment = { vertical: 'middle' };
+  };
+  const valueCell = (addr, text) => {
+    const cell = ws.getCell(addr);
+    cell.value = text ?? '';
+    cell.font = { size: 11 };
+    cell.alignment = { vertical: 'top', wrapText: true };
+  };
+
+  ws.mergeCells('B1:I1');
+  const titleCell = ws.getCell('B1');
+  titleCell.value = `通報案件 No.${c.no || ''}　${c.district || ''}　${c.place || ''}`;
+  titleCell.font = { bold: true, size: 14 };
+  titleCell.alignment = { vertical: 'middle', wrapText: true };
+  ws.getRow(1).height = 26;
+
+  ws.mergeCells('B2:C2'); labelCell('B2', '受付日');
+  ws.mergeCells('D2:E2'); valueCell('D2', formatDateDisplay(c.receivedDate));
+  ws.mergeCells('F2:G2'); labelCell('F2', '状態');
+  ws.mergeCells('H2:I2'); valueCell('H2', c.status || '');
+
+  ws.mergeCells('B3:C3'); labelCell('B3', '場所');
+  ws.mergeCells('D3:I3'); valueCell('D3', c.place || '');
+
+  ws.mergeCells('B4:C6'); labelCell('B4', '通報内容');
+  ws.mergeCells('D4:I6'); valueCell('D4', c.content || '');
+  [4, 5, 6].forEach(r => ws.getRow(r).height = 16);
+
+  ws.mergeCells('B7:C8'); labelCell('B7', '備考');
+  ws.mergeCells('D7:I8'); valueCell('D7', c.memo || '');
+  [7, 8].forEach(r => ws.getRow(r).height = 16);
+
+  ws.getRow(9).height = 6;
+
+  const photos = c.photos || [];
+  const startRow = 10;
+  let extraRows;
+
+  if (photos.length === 0) {
+    ws.mergeCells(`B${startRow}:I${startRow + 2}`);
+    const cell = ws.getCell(`B${startRow}`);
+    cell.value = '（登録された写真はありません）';
+    cell.font = { size: 11, color: { argb: 'FF6B7684' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    extraRows = 3;
+  } else if (photos.length <= 3) {
+    // 3枚まで: 縦1列・大きめ
+    const rowsPerPhoto = 14;
+    photos.forEach((p, i) => {
+      const img = dataUrlToImagePart(p.dataUrl);
+      if (!img) return;
+      const imgId = workbook.addImage(img);
+      const top = startRow - 1 + i * rowsPerPhoto;
+      ws.addImage(imgId, { tl: { col: 1, row: top }, br: { col: 9, row: top + rowsPerPhoto - 1 } });
+    });
+    extraRows = photos.length * rowsPerPhoto;
+  } else {
+    // 4枚以上: 横2枚並び・小さめ
+    const rowsPerPhoto = 9;
+    photos.forEach((p, i) => {
+      const img = dataUrlToImagePart(p.dataUrl);
+      if (!img) return;
+      const imgId = workbook.addImage(img);
+      const pairIndex = Math.floor(i / 2);
+      const isLeft = (i % 2 === 0);
+      const top = startRow - 1 + pairIndex * rowsPerPhoto;
+      const colStart = isLeft ? 1 : 5;
+      const colEnd = isLeft ? 4 : 9;
+      ws.addImage(imgId, { tl: { col: colStart, row: top }, br: { col: colEnd, row: top + rowsPerPhoto - 1 } });
+    });
+    extraRows = Math.ceil(photos.length / 2) * rowsPerPhoto;
+  }
+
+  ws.pageSetup.printArea = `A1:I${startRow + extraRows}`;
+}
+
+async function exportPhotoReport(caseIds) {
+  if (!window.ExcelJS) { showToast('帳票出力機能の読み込みに失敗しました。通信環境をご確認のうえ再度お試しください'); return; }
+  const cases = caseIds.map(findCase).filter(Boolean);
+  if (cases.length === 0) { showToast('出力対象の案件が見つかりません'); return; }
+  showToast('帳票を作成中…');
+  const workbook = new ExcelJS.Workbook();
+  const used = new Set();
+  cases.forEach(c => {
+    const name = uniqueSheetName(used, `No${c.no || ''}_${c.place || ''}`);
+    buildPhotoReportSheet(workbook, c, name);
+  });
+  const buf = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `写真つき帳票_${todayStr()}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  showToast('写真つき帳票を書き出しました');
+}
+
+/* ---------------- 通報等処理簿の様式出力 ---------------- */
+function arrayBufferToBase64(buf) {
+  let binary = '';
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+function base64ToArrayBuffer(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes.buffer;
+}
+function timeStrToFraction(hhmm) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || '');
+  if (!m) return '';
+  return (Number(m[1]) * 60 + Number(m[2])) / 1440;
+}
+function buildLevelRichText(originalText, selectedLevel, baseFont) {
+  const words = ['強い', '普通', '少ない'];
+  const idxs = words.map(w => originalText.indexOf(w));
+  if (idxs.some(i => i === -1)) return null;
+  const runs = [];
+  let cursor = 0;
+  words.forEach((w, i) => {
+    const start = idxs[i];
+    if (start > cursor) runs.push({ font: baseFont, text: originalText.slice(cursor, start) });
+    const isSelected = selectedLevel === w;
+    const font = isSelected
+      ? Object.assign({}, baseFont, { bold: true })
+      : Object.assign({}, baseFont, { bold: false, color: { argb: 'FFB5B5B5' } });
+    runs.push({ font, text: w });
+    cursor = start + w.length;
+  });
+  if (cursor < originalText.length) runs.push({ font: baseFont, text: originalText.slice(cursor) });
+  return runs;
+}
+function applyLevelHighlight(ws, addr, selectedLevel) {
+  if (!selectedLevel) return; // 未選択なら既定の書式のまま
+  const cell = ws.getCell(addr);
+  const original = String(cell.value ?? '');
+  const baseFont = Object.assign({}, cell.font);
+  const runs = buildLevelRichText(original, selectedLevel, baseFont);
+  if (!runs) return; // 想定外の文言の場合は安全のため変更しない
+  cell.value = { richText: runs };
+}
+function applySummaryHighlight(ws, selectedChoice) {
+  if (!selectedChoice) return; // 未選択なら既定の書式のまま
+  for (let i = 1; i <= 6; i++) {
+    const cell = ws.getCell(`B${10 + i}`);
+    const baseFont = Object.assign({}, cell.font);
+    cell.font = (i === Number(selectedChoice))
+      ? Object.assign({}, baseFont, { bold: true })
+      : Object.assign({}, baseFont, { bold: false, color: { argb: 'FFB5B5B5' } });
+  }
+}
+
+async function exportOfficialForm(caseId) {
+  const c = findCase(caseId);
+  if (!c) return;
+  if (!appData.settings.formTemplateBase64) {
+    showToast('先に設定画面から通報処理簿の様式ファイル(.xlsx)を取り込んでください');
+    return;
+  }
+  if (!window.ExcelJS) { showToast('帳票出力機能の読み込みに失敗しました。通信環境をご確認のうえ再度お試しください'); return; }
+  const zone = c.zone === '東部' ? '東部' : '西部';
+  const sheetName = `通報処理簿（${zone}）`;
+  showToast('通報処理簿を作成中…');
+  try {
+    const buf = base64ToArrayBuffer(appData.settings.formTemplateBase64);
+    const srcWb = new ExcelJS.Workbook();
+    await srcWb.xlsx.load(buf);
+    const srcWs = srcWb.getWorksheet(sheetName);
+    if (!srcWs) { showToast(`様式ファイルに「${sheetName}」シートが見つかりません`); return; }
+
+    const outWb = new ExcelJS.Workbook();
+    const outWs = outWb.addWorksheet(sheetName);
+    outWs.model = Object.assign({}, srcWs.model, { id: outWs.id, name: outWs.name });
+
+    const setVal = (addr, val) => { outWs.getCell(addr).value = val; };
+    const ticketNum = c.ticketNo ? (isNaN(Number(c.ticketNo)) ? c.ticketNo : Number(c.ticketNo)) : '';
+    setVal('C2', c.receivedDate ? new Date(c.receivedDate + 'T00:00:00') : '');
+    setVal('G2', timeStrToFraction(c.receivedTime));
+    setVal('J2', ticketNum);
+    setVal('L2', ticketNum);
+    setVal('J3', c.receivedBy || '');
+    setVal('D6', c.complainantName || '');
+    setVal('H6', c.phone || '');
+    setVal('C8', c.place || '');
+    setVal('G8', c.routeName || '');
+    setVal('E11', c.content || '');
+    setVal('C21', c.actionTaken || '');
+    setVal('B24', c.memo || '');
+
+    applySummaryHighlight(outWs, c.summaryChoice);
+    applyLevelHighlight(outWs, 'C18', c.urgencyLevel);
+    applyLevelHighlight(outWs, 'C19', c.publicityLevel);
+
+    const outBuf = await outWb.xlsx.writeBuffer();
+    const blob = new Blob([outBuf], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `通報処理簿_No${c.no || ''}_${todayStr()}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    showToast('通報処理簿を書き出しました');
+  } catch (e) {
+    showToast('出力に失敗しました: ' + e.message);
+  }
 }
 
 /* ---------------- 暗号化バックアップファイル 入出力 ---------------- */
@@ -1542,6 +2115,8 @@ function concatBytes(...arrs) {
   return out;
 }
 async function exportEncFile() {
+  appData.lastEncBackup = nowIso();
+  await persistData();
   const enc = await encryptJSON(appData, vaultPassword);
   const magic = new TextEncoder().encode(ENC_MAGIC);
   const blobBytes = concatBytes(magic, enc.salt, enc.iv, enc.cipher);
@@ -1551,6 +2126,7 @@ async function exportEncFile() {
   a.href = url; a.download = `data_${todayStr()}.enc`;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
+  renderSettings();
   showToast('暗号化ファイルを書き出しました');
 }
 async function importEncFile(file) {
@@ -1569,11 +2145,134 @@ async function importEncFile(file) {
     const ok = await showConfirm(`このファイルを読み込むと、現在のデータ（${appData.cases.length}件）を置き換えます。よろしいですか？`, '読み込む', true);
     if (!ok) return;
     appData = decoded;
+    ensureAppDataShape(appData);
     await persistData();
     renderAll();
     showToast('バックアップから復元しました');
   } catch (e) {
     showToast('パスワードが違うか、ファイルが壊れています');
+  }
+}
+
+/* ---------------- 端末間同期（GitHubプライベートリポジトリ） ---------------- */
+async function buildEncBlobBase64() {
+  const enc = await encryptJSON(appData, vaultPassword);
+  const magic = new TextEncoder().encode(ENC_MAGIC);
+  const bytes = concatBytes(magic, enc.salt, enc.iv, enc.cipher);
+  return arrayBufferToBase64(bytes.buffer);
+}
+async function decodeEncBlobBase64ToAppData(base64, password) {
+  const bytes = new Uint8Array(base64ToArrayBuffer(base64));
+  const magicLen = ENC_MAGIC.length;
+  const magic = new TextDecoder().decode(bytes.slice(0, magicLen));
+  if (magic !== ENC_MAGIC) throw new Error('データ形式が不正です');
+  const salt = bytes.slice(magicLen, magicLen + 16);
+  const iv = bytes.slice(magicLen + 16, magicLen + 16 + 12);
+  const cipher = bytes.slice(magicLen + 16 + 12);
+  return decryptJSON({ salt, iv, cipher }, password);
+}
+function githubContentsUrl() {
+  const s = syncConfig;
+  return `https://api.github.com/repos/${encodeURIComponent(s.githubOwner)}/${encodeURIComponent(s.githubRepo)}/contents/${encodeURIComponent(s.githubPath || 'data.enc')}`;
+}
+async function githubGetFile() {
+  const s = syncConfig;
+  const url = githubContentsUrl() + (s.githubBranch ? `?ref=${encodeURIComponent(s.githubBranch)}` : '');
+  const res = await fetch(url, { headers: { 'Authorization': `Bearer ${s.githubToken}`, 'Accept': 'application/vnd.github+json' } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`GitHub API エラー (${res.status})。トークン・リポジトリ名をご確認ください`);
+  return res.json();
+}
+async function githubPutFile(base64Content, sha) {
+  const s = syncConfig;
+  const body = { message: `通報案件マップ 同期 ${nowIso()}`, content: base64Content };
+  if (s.githubBranch) body.branch = s.githubBranch;
+  if (sha) body.sha = sha;
+  const res = await fetch(githubContentsUrl(), {
+    method: 'PUT',
+    headers: { 'Authorization': `Bearer ${s.githubToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.message || `GitHub API エラー (${res.status})`);
+  }
+  return res.json();
+}
+function tokenExpiryWarningHtml() {
+  const exp = syncConfig.githubTokenExpiresAt;
+  if (!exp) return '';
+  const daysLeft = (new Date(exp + 'T00:00:00').getTime() - Date.now()) / 86400000;
+  if (daysLeft > 14) return '';
+  const msg = daysLeft < 0
+    ? 'GitHubトークンの有効期限が切れています。GitHubで新しいトークンを発行し、下欄に再登録してください。'
+    : `GitHubトークンの有効期限が近づいています（あと${Math.max(0, Math.ceil(daysLeft))}日、${exp}まで）。早めに新しいトークンを発行して再登録してください。`;
+  return `<div style="margin:0 16px 14px;"><div class="warnBox">${msg}</div></div>`;
+}
+async function syncWithGitHub() {
+  const s = syncConfig;
+  if (!s.githubOwner || !s.githubRepo || !s.githubToken) {
+    showToast('先に同期設定（リポジトリ・トークン）を登録してください');
+    return;
+  }
+  showToast('同期中…');
+  try {
+    const remote = await githubGetFile();
+    if (!remote) {
+      const base64 = await buildEncBlobBase64();
+      const result = await githubPutFile(base64, null);
+      s.githubLastSha = result.content.sha;
+      s.githubLastSyncAt = nowIso();
+      await persistSyncConfig();
+      renderSettings();
+      showToast('初回アップロードが完了しました');
+      return;
+    }
+    const remoteBase64 = (remote.content || '').replace(/\n/g, '');
+    if (remote.sha === s.githubLastSha) {
+      const base64 = await buildEncBlobBase64();
+      const result = await githubPutFile(base64, remote.sha);
+      s.githubLastSha = result.content.sha;
+      s.githubLastSyncAt = nowIso();
+      await persistSyncConfig();
+      renderSettings();
+      showToast('同期しました');
+      return;
+    }
+    // 相手端末が別のタイミングで更新している（競合）
+    let remoteData;
+    try {
+      remoteData = await decodeEncBlobBase64ToAppData(remoteBase64, vaultPassword);
+    } catch (e) {
+      showToast('相手のデータの復号に失敗しました（パスワードが違う可能性があります）');
+      return;
+    }
+    const remoteTime = remoteData.lastSaved ? new Date(remoteData.lastSaved).toLocaleString('ja-JP') : '不明';
+    const localTime = new Date(appData.lastSaved).toLocaleString('ja-JP');
+    const takeRemote = await showConfirm(
+      `同期先の内容が更新されています。\n相手の保存: ${remoteTime}（${remoteData.cases.length}件）\nこの端末の保存: ${localTime}（${appData.cases.length}件）\n\n「相手を取り込む」を選ぶと、相手の内容でこの端末を上書きします。\n「キャンセル」を選ぶと、この端末の内容で相手を上書きします。`,
+      '相手を取り込む', false
+    );
+    if (takeRemote) {
+      appData = remoteData;
+      ensureAppDataShape(appData);
+      s.githubLastSha = remote.sha;
+      s.githubLastSyncAt = nowIso();
+      await persistData();
+      await persistSyncConfig();
+      renderAll();
+      showToast('相手のデータを取り込みました');
+    } else {
+      const base64 = await buildEncBlobBase64();
+      const result = await githubPutFile(base64, remote.sha);
+      s.githubLastSha = result.content.sha;
+      s.githubLastSyncAt = nowIso();
+      await persistSyncConfig();
+      renderSettings();
+      showToast('この端末の内容で相手を上書きしました');
+    }
+  } catch (e) {
+    showToast('同期に失敗しました: ' + e.message);
   }
 }
 
