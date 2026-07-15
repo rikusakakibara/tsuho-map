@@ -89,7 +89,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
   padding:9px 14px; font-size:13px; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,.12); color:var(--text);
 }
 .pillBtn.active{background:var(--blue); color:#fff; border-color:var(--blue);}
-#fab{
+#fab, #fabList{
   position:absolute; right:16px; bottom:calc(20px + var(--safe-b)); z-index:400; width:56px; height:56px;
   border-radius:50%; background:var(--blue); color:#fff; border:none; font-size:28px;
   box-shadow:0 4px 14px rgba(0,0,0,.25);
@@ -155,7 +155,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
 
 /* ---------- 設定 ---------- */
 #settingsView{overflow:auto; padding:16px 16px calc(24px + var(--safe-b));}
-.settingsGroup{background:var(--card); border-radius:14px; margin-bottom:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06);}
+.settingsGroup{background:var(--card); border-radius:14px; margin-bottom:14px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); flex-shrink:0;}
 .settingsGroup h2{font-size:12px; color:var(--sub); margin:0; padding:12px 16px 6px;}
 .settingsRow{
   display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-top:1px solid var(--border);
@@ -278,6 +278,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
       <div id="mapToolbar">
         <button class="pillBtn" id="filterOpenBtn">🔎 絞り込み</button>
         <button class="pillBtn hidden" id="filterClearBtn">条件を解除</button>
+        <button class="pillBtn" id="resetViewBtn">🏠 町全体に戻る</button>
       </div>
       <button id="fab">＋</button>
     </section>
@@ -290,6 +291,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
         <button class="pillBtn" id="reportSelectBtn">📷 帳票出力</button>
       </div>
       <div id="caseList"></div>
+      <button id="fabList" title="新しい案件を登録">＋</button>
       <div id="reportActionBar" class="hidden" style="position:absolute; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--border); padding:10px 14px calc(14px + var(--safe-b)); display:flex; gap:10px; align-items:center;">
         <span id="reportSelectCount" style="font-size:13px; color:var(--sub); flex:1;">0件選択中</span>
         <button id="reportCancelBtn" style="padding:11px 14px; border-radius:10px; border:1px solid var(--border); background:#fff;">キャンセル</button>
@@ -451,6 +453,10 @@ const LEVEL_OPTIONS = ['強い','普通','少ない'];
 
 const MIHAMA_CENTER = [34.77882, 136.90817];
 const MIHAMA_BOUNDS = { latMin: 34.6, latMax: 34.9, lngMin: 136.8, lngMax: 137.0 };
+// 知多半島程度の範囲。この外へはスクロールできないようにする（美浜町周辺での実用範囲）
+const CHITA_PENINSULA_BOUNDS = { latMin: 34.45, latMax: 35.05, lngMin: 136.70, lngMax: 137.10 };
+const MAP_MIN_ZOOM = 10;
+const MAP_MAX_ZOOM = 19;
 
 const COLUMN_HEADERS = ['番号','通報処理簿番号','受付日','地区','場所','通報内容','現地確認日','備考','発注','担当業者','緊急案件','区の要望','雨の日','状態','調査','公図チェック','連絡'];
 const FIELD_KEYS = ['no','ticketNo','receivedDate','district','place','content','inspectionDate','memo','order','contractor','urgent','wardRequest','rainyDay','status','survey','mapCheck','contact'];
@@ -810,9 +816,26 @@ function pinIcon(c) {
     popupAnchor: [0, -22],
   });
 }
+function mihamaBoundsLatLng() {
+  return L.latLngBounds([[MIHAMA_BOUNDS.latMin, MIHAMA_BOUNDS.lngMin], [MIHAMA_BOUNDS.latMax, MIHAMA_BOUNDS.lngMax]]);
+}
+function resetMapView() {
+  leafletMap.fitBounds(mihamaBoundsLatLng());
+}
 function initMap() {
   if (leafletMap) return;
-  leafletMap = L.map('mapEl', { zoomControl: true }).setView(MIHAMA_CENTER, 13);
+  const maxBounds = L.latLngBounds(
+    [CHITA_PENINSULA_BOUNDS.latMin, CHITA_PENINSULA_BOUNDS.lngMin],
+    [CHITA_PENINSULA_BOUNDS.latMax, CHITA_PENINSULA_BOUNDS.lngMax]
+  );
+  leafletMap = L.map('mapEl', {
+    zoomControl: true,
+    minZoom: MAP_MIN_ZOOM,
+    maxZoom: MAP_MAX_ZOOM,
+    maxBounds: maxBounds,
+    maxBoundsViscosity: 1.0,
+  });
+  leafletMap.fitBounds(mihamaBoundsLatLng());
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors',
     maxZoom: 19,
@@ -870,6 +893,8 @@ function isFilterActive() {
 }
 function wireMapUi() {
   document.getElementById('fab').addEventListener('click', () => openEditModal(null));
+  document.getElementById('fabList').addEventListener('click', () => openEditModal(null));
+  document.getElementById('resetViewBtn').addEventListener('click', () => resetMapView());
 }
 
 /* ---------------- フィルタパネル ---------------- */
@@ -985,6 +1010,7 @@ function wireReportSelectUi() {
     reportSelectMode = true;
     reportSelectedIds.clear();
     document.getElementById('reportActionBar').classList.remove('hidden');
+    document.getElementById('fabList').classList.add('hidden');
     renderList();
     updateReportActionBar();
   });
@@ -992,6 +1018,7 @@ function wireReportSelectUi() {
     reportSelectMode = false;
     reportSelectedIds.clear();
     document.getElementById('reportActionBar').classList.add('hidden');
+    document.getElementById('fabList').classList.remove('hidden');
     renderList();
   });
   document.getElementById('reportExportBtn').addEventListener('click', async () => {
@@ -1000,6 +1027,7 @@ function wireReportSelectUi() {
     reportSelectMode = false;
     reportSelectedIds.clear();
     document.getElementById('reportActionBar').classList.add('hidden');
+    document.getElementById('fabList').classList.remove('hidden');
     renderList();
   });
 }
