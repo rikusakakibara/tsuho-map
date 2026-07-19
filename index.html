@@ -244,6 +244,7 @@ input,select,textarea{font-family:inherit; font-size:16px;}
     <div id="unlockForm">
       <label>パスワード</label>
       <input type="password" id="unlockPassword" autocomplete="current-password">
+      <div class="warn" id="unlockPasswordWarn" style="display:none; color:#b45309; font-size:12px; margin:-8px 0 8px;"></div>
       <button class="primary" id="unlockBtn">開く</button>
       <div class="err" id="unlockErr"></div>
     </div>
@@ -253,8 +254,10 @@ input,select,textarea{font-family:inherit; font-size:16px;}
       <input type="text" id="setupName" placeholder="例：山田">
       <label>新しいパスワード（8文字以上）</label>
       <input type="password" id="setupPassword1" autocomplete="new-password">
+      <div class="warn" id="setupPassword1Warn" style="display:none; color:#b45309; font-size:12px; margin:-8px 0 8px;"></div>
       <label>パスワード（確認）</label>
       <input type="password" id="setupPassword2" autocomplete="new-password">
+      <div class="warn" id="setupPassword2Warn" style="display:none; color:#b45309; font-size:12px; margin:-8px 0 8px;"></div>
       <button class="primary" id="setupBtn">この内容で開始する</button>
       <div class="err" id="setupErr"></div>
       <div class="hint">
@@ -479,6 +482,17 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 function trimAll(s) { return String(s ?? '').trim(); }
+// パスワードは端末・入力経路(タイプ/コピペ/IME)によって前後の空白や
+// Unicode正規化形式が異なりうる。ここで正規化してから鍵導出に渡すことで、
+// 同じ「見た目上のパスワード」であれば全端末で同じ鍵になるようにする。
+function canonicalizePassword(raw) {
+  return String(raw ?? '').normalize('NFC').trim();
+}
+// 全角英数字・全角記号・全角スペースが含まれているかの検出(警告表示用)。
+// 変換はせず、気づいてもらうための警告のみに使う。
+function hasZenkakuChars(raw) {
+  return /[＀-￯　]/.test(String(raw ?? ''));
+}
 function normalizeMaru(s) {
   return trimAll(s).replace(/〇/g, '○'); // 〇(U+3007) -> ○(U+25CB)
 }
@@ -671,11 +685,28 @@ async function boot() {
   }
 }
 
+function wireZenkakuWarning(inputId, warnId) {
+  const input = document.getElementById(inputId);
+  const warn = document.getElementById(warnId);
+  input.addEventListener('input', () => {
+    if (hasZenkakuChars(input.value)) {
+      warn.textContent = '⚠️ 全角文字が含まれています。他の端末と同じ鍵にするため、半角英数字での入力をおすすめします';
+      warn.style.display = '';
+    } else {
+      warn.style.display = 'none';
+    }
+  });
+}
+
 function wireLockScreen() {
+  wireZenkakuWarning('setupPassword1', 'setupPassword1Warn');
+  wireZenkakuWarning('setupPassword2', 'setupPassword2Warn');
+  wireZenkakuWarning('unlockPassword', 'unlockPasswordWarn');
+
   document.getElementById('setupBtn').addEventListener('click', async () => {
     const name = trimAll(document.getElementById('setupName').value);
-    const p1 = document.getElementById('setupPassword1').value;
-    const p2 = document.getElementById('setupPassword2').value;
+    const p1 = canonicalizePassword(document.getElementById('setupPassword1').value);
+    const p2 = canonicalizePassword(document.getElementById('setupPassword2').value);
     const err = document.getElementById('setupErr');
     err.textContent = '';
     if (p1.length < 8) { err.textContent = 'パスワードは8文字以上にしてください'; return; }
@@ -691,7 +722,7 @@ function wireLockScreen() {
 }
 
 async function doUnlock() {
-  const pw = document.getElementById('unlockPassword').value;
+  const pw = canonicalizePassword(document.getElementById('unlockPassword').value);
   const err = document.getElementById('unlockErr');
   err.textContent = '';
   try {
@@ -1663,11 +1694,14 @@ function renderSettings() {
 }
 
 async function changePasswordFlow() {
-  const p1 = await showPrompt('新しいパスワードを入力してください（8文字以上）', { password: true });
-  if (p1 === null) return;
+  const raw1 = await showPrompt('新しいパスワードを入力してください（8文字以上）', { password: true });
+  if (raw1 === null) return;
+  const p1 = canonicalizePassword(raw1);
+  if (hasZenkakuChars(raw1)) showToast('⚠️ 全角文字が含まれています。他の端末と同じ鍵にするため、半角英数字をおすすめします');
   if (p1.length < 8) { showToast('8文字以上にしてください'); return; }
-  const p2 = await showPrompt('確認のためもう一度入力してください', { password: true });
-  if (p2 === null) return;
+  const raw2 = await showPrompt('確認のためもう一度入力してください', { password: true });
+  if (raw2 === null) return;
+  const p2 = canonicalizePassword(raw2);
   if (p1 !== p2) { showToast('パスワードが一致しません'); return; }
   vaultPassword = p1;
   await persistData();
@@ -2166,8 +2200,9 @@ async function importEncFile(file) {
   const iv = buf.slice(magicLen + 16, magicLen + 16 + 12);
   const cipher = buf.slice(magicLen + 16 + 12);
 
-  const pw = await showPrompt('バックアップファイルのパスワードを入力してください', { password: true });
-  if (pw === null) return;
+  const rawPw = await showPrompt('バックアップファイルのパスワードを入力してください', { password: true });
+  if (rawPw === null) return;
+  const pw = canonicalizePassword(rawPw);
   try {
     const decoded = await decryptJSON({ salt, iv, cipher }, pw);
     const ok = await showConfirm(`このファイルを読み込むと、現在のデータ（${appData.cases.length}件）を置き換えます。よろしいですか？`, '読み込む', true);
